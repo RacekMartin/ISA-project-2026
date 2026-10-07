@@ -1,0 +1,40 @@
+# @file     Makefile
+# @author   xracekm00
+# @brief    ISA project - Filtering DNS-to-DoH Proxy
+# @date     2026-10-04
+# @copyright Copyright (c) 2026
+
+# I added -D_POSIX_C_SOURCE=200809L flag based on AI's suggestion.
+# Apparently std=c17 hides POSIX functions like getaddrinfo() and so on.
+
+CC = gcc
+CFLAGS = -g -std=c17 -pedantic -Wall -Wextra -D_POSIX_C_SOURCE=200809L
+
+all: isa-dnsproxy
+
+isa-dnsproxy: src/main.o src/arg_parser.o src/error.o
+	$(CC) $(CFLAGS) src/main.o src/arg_parser.o src/error.o -o isa-dnsproxy
+
+src/main.o: src/main.c src/arg_parser.h src/error.h
+	$(CC) $(CFLAGS) -c src/main.c -o src/main.o
+
+src/arg_parser.o: src/arg_parser.c src/arg_parser.h src/error.h
+	$(CC) $(CFLAGS) -c src/arg_parser.c -o src/arg_parser.o
+
+src/error.o: src/error.c src/error.h src/arg_parser.h
+	$(CC) $(CFLAGS) -c src/error.c -o src/error.o
+
+NixDevShellName:
+	@echo "c"
+
+clean:
+	rm -f src/*.o isa-dnsproxy
+
+test: isa-dnsproxy
+	tests/tests.sh ./isa-dnsproxy
+
+valgrind: isa-dnsproxy
+	$(shell which valgrind) --leak-check=full --show-leak-kinds=all ./isa-dnsproxy -h
+
+run: isa-dnsproxy
+	./isa-dnsproxy -h
