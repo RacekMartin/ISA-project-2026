@@ -17,27 +17,53 @@
 
 #include "error.h"
 #include "arg_parser.h"
+#include "proxy_server.h"
 
 // Global structures for cleanup
 InputArgumentsPtr g_args = NULL;
+// Flag set to one when SIGINT or SIGTERM has to be handled
+volatile sig_atomic_t stop_signal = 0;
 
-// Handling signals
-static void signal_handler(int sig){
+// The following two signal handling functions were genereted by AI
+
+static void stop_handler(int sig){
     (void)sig;
-    cleanup_all();
-    exit(EXIT_SUCCESS);
+    stop_signal = 1;
+}
+
+static void signals_init(){
+    struct sigaction sa;
+    memset(&sa, 0, sizeof(sa));
+    sigemptyset(&sa.sa_mask);
+    sa.sa_flags = 0;
+
+    sa.sa_handler = stop_handler;
+    if (sigaction(SIGINT, &sa, NULL) == ERR_FUNCTION || sigaction(SIGTERM, &sa, NULL) == ERR_FUNCTION){
+        error_exit("sigaction failed", EX_INTERNAL);
+    }
+
+    sa.sa_handler = SIG_IGN;
+    if (sigaction(SIGPIPE, &sa, NULL) == ERR_FUNCTION){
+        error_exit("sigaction failed", EX_INTERNAL);
+    }
 }
 
 int main(int argc, char const *argv[])
 {
-    // Specify how to handle signals
-    signal(SIGINT, signal_handler);
-    signal(SIGTERM, signal_handler);
+    // Handle signals
+    signals_init();
     
     // Parsing input arguments
     g_args = args_ctor();
     parse_args(argc, argv, g_args);
 
+    // Initialize proxy server
+    proxy_server_init();
+
+    // Run proxy server
+    proxy_server_run();
+
+    // Free resources and exit
     cleanup_all();
     return EXIT_SUCCESS;
 }

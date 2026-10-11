@@ -88,3 +88,4 @@ dkms.conf
 
 isa-dnsproxy
 *.zip
+.vscode

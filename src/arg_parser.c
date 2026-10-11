@@ -106,15 +106,17 @@ void parse_args(int argc, char const* argv[], InputArgumentsPtr args){
         }
 
         // Allocate memory based on how many zonefiles and blocklist files were specified
-        if (args->zonefile_count){
+        if (zf_count > 0){
             args->zonefile = calloc(zf_count, sizeof(char *));    
+            if (args->zonefile == NULL){
+                error_exit("Memory allocation failed", EX_INTERNAL);
+            }
         }
-        if (args->blocklist_count){
+        if (bl_count > 0){
             args->blocklist = calloc(bl_count, sizeof(char *));    
-        }
-        // Check if allocation succeded
-        if (args->zonefile == NULL || args->blocklist == NULL){
-            error_exit("Memory allocation failed", EX_INTERNAL);
+            if (args->blocklist == NULL){
+                error_exit("Memory allocation failed", EX_INTERNAL);
+            }
         }
 
         // Parse arguments
@@ -131,7 +133,7 @@ void parse_args(int argc, char const* argv[], InputArgumentsPtr args){
                 // Store the value and advance
                 args->doh_url = argv[++i];
                 // Check DoH URL format
-                if (strncmp(args->doh_url, "http://", 7) || strncmp(args->doh_url, "https://", 8)){
+                if (strncmp(args->doh_url, "http://", 7) && strncmp(args->doh_url, "https://", 8)){
                     error_exit("Invalid DoH URL format", EX_USAGE);
                 }
             }
@@ -211,7 +213,7 @@ void parse_args(int argc, char const* argv[], InputArgumentsPtr args){
                 args->upstream_timeout_s = strtol(argv[++i], &endptr, 10);
                 // Check timeout number value
                 if (errno == ERANGE || args->upstream_timeout_s < 1 || args->upstream_timeout_s > 3600 || *endptr != '\0'){
-                    error_exit("Invalid port number format", EX_USAGE);
+                    error_exit("Invalid upstream timeout format", EX_USAGE);
                 }
             }
             else if (!strcmp(argv[i], "--insecure")){
