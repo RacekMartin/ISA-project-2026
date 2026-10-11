@@ -17,8 +17,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdarg.h>
-#include "error.h"
 
+#include "error.h"
+#include "arg_parser.h"
+#include "proxy_server.h"
 /**
  * @brief Frees the resources used by all global structs 
  *        used throughout modules.
@@ -28,6 +30,9 @@ void cleanup_all(){
 
     // Destructors already set pointers to NULL, but just to be sure
     g_args = NULL;
+
+    // Close all open socket file descriptors
+    proxy_server_cleanup();
 }
 
 /**

@@ -16,6 +16,7 @@
 extern InputArgumentsPtr g_args;
 
 typedef enum {
+    ERR_FUNCTION = -1,
     EX_INTERNAL = 1,
 
     //EX_DNS,

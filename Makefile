@@ -12,17 +12,20 @@ CFLAGS = -g -std=c17 -pedantic -Wall -Wextra -D_POSIX_C_SOURCE=200809L
 
 all: isa-dnsproxy
 
-isa-dnsproxy: src/main.o src/arg_parser.o src/error.o
-	$(CC) $(CFLAGS) src/main.o src/arg_parser.o src/error.o -o isa-dnsproxy
+isa-dnsproxy: src/main.o src/arg_parser.o src/error.o src/proxy_server.o
+	$(CC) $(CFLAGS) src/main.o src/arg_parser.o src/error.o src/proxy_server.o -o isa-dnsproxy
 
-src/main.o: src/main.c src/arg_parser.h src/error.h
+src/main.o: src/main.c src/arg_parser.h src/error.h src/proxy_server.h
 	$(CC) $(CFLAGS) -c src/main.c -o src/main.o
 
 src/arg_parser.o: src/arg_parser.c src/arg_parser.h src/error.h
 	$(CC) $(CFLAGS) -c src/arg_parser.c -o src/arg_parser.o
 
-src/error.o: src/error.c src/error.h src/arg_parser.h
+src/error.o: src/error.c src/error.h src/arg_parser.h src/proxy_server.h
 	$(CC) $(CFLAGS) -c src/error.c -o src/error.o
+
+src/proxy_server.o: src/proxy_server.c src/proxy_server.h src/error.h
+	$(CC) $(CFLAGS) -c src/proxy_server.c -o src/proxy_server.o
 
 NixDevShellName:
 	@echo "c"
