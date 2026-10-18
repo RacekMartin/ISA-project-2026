@@ -9,6 +9,7 @@
  * 
  */
 
+#include "dns_message.h"
 #include "proxy_server.h"
 #include "error.h"
 
@@ -30,6 +31,33 @@ extern volatile sig_atomic_t stop_signal;
 // Global variable storing information about active sockets
 static int udp_socket_fd[MAX_SOCKET_COUNT] = {INVALID_DESCRIPTOR, INVALID_DESCRIPTOR};
 static int udp_socket_fd_count = 0;
+
+/**
+ * @brief Converts a client's socket IP address to text in the format "ip:port"
+ * 
+ * @param socket_address 
+ * @param out 
+ * @param out_size 
+ */
+static void sockaddr_to_str(const struct sockaddr_storage *socket_address, char *out, size_t out_size){
+    // Buffer big enough to store both IPv4 and IPv6 addresses
+    char ip_string[INET6_ADDRSTRLEN];
+
+    if (socket_address->ss_family == AF_INET){
+        const struct sockaddr_in *host_ipv4_address = (const struct sockaddr_in*)socket_address; 
+        if (inet_ntop(AF_INET, &(host_ipv4_address->sin_addr), ip_string, INET6_ADDRSTRLEN) == NULL){
+            error_exit("Error occurred while converting IPv4 address to readable string form", EX_INTERNAL);
+        }
+        snprintf(out, out_size, "%s:%u", ip_string, ntohs(host_ipv4_address->sin_port));
+    }
+    else{
+        const struct sockaddr_in6 *host_ipv6_address = (const struct sockaddr_in6*)socket_address;
+        if (inet_ntop(AF_INET6, &(host_ipv6_address->sin6_addr), ip_string, INET6_ADDRSTRLEN) == NULL){
+            error_exit("Error occurred while converting IPv6 address to readable string form", EX_INTERNAL);
+        }
+        snprintf(out, out_size, "[%s]:%u", ip_string, ntohs(host_ipv6_address->sin6_port));
+    }
+}
 
 /**
  * @brief Auxiliary function, creates a UDP scoket and binds it to the given local address and port
@@ -58,14 +86,14 @@ static int udp_socket_open(int family, const void* addr, uint16_t port){
                IPPROTO_IPV6,
                IPV6_V6ONLY,
                &only_ipv6,
-               sizeof(only_ipv6)) == ERR_FUNCTION){
+               sizeof(int)) == ERR_FUNCTION){
             error_exit("Error occured while setting socket options", EX_INTERNAL);
         }   
     }
 
     if (family == AF_INET){
         struct sockaddr_in local_addr4;
-        memset(&local_addr4, 0, sizeof(local_addr4));
+        memset(&local_addr4, 0, sizeof(struct sockaddr_in));
 
         local_addr4.sin_family = family;
         local_addr4.sin_port = htons(port);
@@ -89,6 +117,69 @@ static int udp_socket_open(int family, const void* addr, uint16_t port){
     }
 
     return socket_fd;
+}
+
+/**
+ * @brief Receives one datagram from UDP scoket and prints its data to stderr
+ * 
+ * @note A single fault datagram can not crash the whole program
+ * 
+ * @param socket_fd 
+ */
+static void udp_receive(int socket_fd){
+    // Instantiate datagram structure
+    dns_message_t dns_message;
+    memset(&dns_message, 0, sizeof(dns_message));
+    
+    struct sockaddr_storage client_address;
+    socklen_t client_address_size = sizeof(client_address);
+    int flags = 0;
+
+    ssize_t received_bytes = recvfrom(socket_fd, &(dns_message.bytes), DNS_MESSAGE_SIZE, flags, (struct sockaddr *)&client_address, &client_address_size);
+
+    if (received_bytes == ERR_FUNCTION){
+        fprintf(stderr, "UDP packet wasn't received successfully: %s\n", strerror(errno));
+        return;
+    }
+
+    char readable_address[MAX_ADDR_PORT_STR_LEN];
+    sockaddr_to_str(&client_address, readable_address, sizeof(readable_address));
+    fprintf(stderr, "received %zd B from %s\n", received_bytes, readable_address);
+
+    dns_check_message(&dns_message, (size_t)received_bytes);
+
+    // CLAUDE
+    fprintf(stderr, "  -> verdict %d, rcode %d, qtype: %d, qclass: %d, qlen: %d\n", dns_message.header.verdict, dns_message.header.rcode, dns_message.query_info.qtype, dns_message.query_info.qclass, dns_message.query_info.qlength);
+
+    if (dns_message.header.verdict == VERDICT_DROPPED){
+        return;
+    }
+    
+    // Build DNS message response
+    uint8_t dns_response[DNS_MESSAGE_SIZE];
+    memset(dns_response, 0, sizeof(dns_response));
+    
+    size_t response_len = dns_build_response(&dns_message, dns_response);
+
+    if (sendto(socket_fd, dns_response, response_len, 0, (struct sockaddr *)&client_address, client_address_size) == ERR_FUNCTION){
+        fprintf(stderr, "UDP packet wasn't sent successfully: %s\n", strerror(errno));
+        return;
+    }
+
+}
+
+/**
+ * @brief Closes all open UDP listening sockets
+ * 
+ */
+void proxy_server_cleanup(){
+    for (int i = 0; i < MAX_SOCKET_COUNT; i++){
+        if (udp_socket_fd[i] >= 0){
+            close(udp_socket_fd[i]);
+            udp_socket_fd[i] = INVALID_DESCRIPTOR;
+        }
+    }
+    udp_socket_fd_count = 0;
 }
 
 /**
@@ -123,73 +214,6 @@ void proxy_server_init(){
     default:
         break;
     }
-}
-
-/**
- * @brief Closes all open UDP listening sockets
- * 
- */
-void proxy_server_cleanup(){
-    for (int i = 0; i < MAX_SOCKET_COUNT; i++){
-        if (udp_socket_fd[i] >= 0){
-            close(udp_socket_fd[i]);
-            udp_socket_fd[i] = INVALID_DESCRIPTOR;
-        }
-    }
-    udp_socket_fd_count = 0;
-}
-
-/**
- * @brief Converts a client's socket IP address to text in the format "ip:port"
- * 
- * @param socket_address 
- * @param out 
- * @param out_size 
- */
-static void sockaddr_to_str(const struct sockaddr_storage *socket_address, char *out, size_t out_size){
-    // Buffer big enough to store both IPv4 and IPv6 addresses
-    char ip_string[INET6_ADDRSTRLEN];
-
-    if (socket_address->ss_family == AF_INET){
-        const struct sockaddr_in *host_ipv4_address = (const struct sockaddr_in*)socket_address; 
-        if (inet_ntop(AF_INET, &(host_ipv4_address->sin_addr), ip_string, INET6_ADDRSTRLEN) == NULL){
-            error_exit("Error occurred while converting IPv4 address to readable string form", EX_INTERNAL);
-        }
-        snprintf(out, out_size, "%s:%u", ip_string, ntohs(host_ipv4_address->sin_port));
-    }
-    else{
-        const struct sockaddr_in6 *host_ipv6_address = (const struct sockaddr_in6*)socket_address;
-        if (inet_ntop(AF_INET6, &(host_ipv6_address->sin6_addr), ip_string, INET6_ADDRSTRLEN) == NULL){
-            error_exit("Error occurred while converting IPv6 address to readable string form", EX_INTERNAL);
-        }
-        snprintf(out, out_size, "[%s]:%u", ip_string, ntohs(host_ipv6_address->sin6_port));
-    }
-}
-
-/**
- * @brief Receives one datagram from UDP scoket and prints its data to stderr
- * 
- * @note A single fault datagram can not crash the whole program
- * 
- * @param socket_fd 
- */
-static void udp_receive(int socket_fd){
-
-    uint8_t datagram_buffer[UDP_BUFFER_SIZE];
-    struct sockaddr_storage client_address;
-    socklen_t client_address_size = sizeof(client_address);
-    int flags = 0;
-
-    ssize_t received_bytes = recvfrom(socket_fd, datagram_buffer, UDP_BUFFER_SIZE, flags, (struct sockaddr *)&client_address, &client_address_size);
-
-    if (received_bytes == ERR_FUNCTION){
-        fprintf(stderr, "UDP packet wasn't received successfully: %s\n", strerror(errno));
-        return;
-    }
-
-    char readable_address[MAX_ADDR_PORT_STR_LEN];
-    sockaddr_to_str(&client_address, readable_address, sizeof(readable_address));
-    fprintf(stderr, "received %zd B from %s\n", received_bytes, readable_address);
 }
 
 /**

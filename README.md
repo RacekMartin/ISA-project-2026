@@ -26,3 +26,4 @@ https://www.gta.ufrj.br/ensino/eel878/sockets/sockaddr_inman.html
 https://sourcevu.sysprogs.com/stm32/Libraries/LwIP/symbols/sockaddr_storage
 https://pubs.opengroup.org/onlinepubs/009604499/functions/inet_ntop.html
 https://linux.die.net/man/2/poll
+https://pubs.opengroup.org/onlinepubs/009604499/functions/sendto.html
