@@ -1,7 +1,7 @@
 /**
  * @file proxy_server.h
  * @author xracekm00
- * @brief Header file f or proxy server module
+ * @brief Header file for <idk>.
  * @version 0.1
  * @date 2026-10-11
  * 

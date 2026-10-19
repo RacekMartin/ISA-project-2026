@@ -1,7 +1,7 @@
 /**
  * @file arg_parse.c
  * @author xracekm00
- * @brief Implements logic of argument parsing function
+ * @brief Implements logic of argument parsing.
  * @version 0.1
  * @date 2026-10-04
  * 

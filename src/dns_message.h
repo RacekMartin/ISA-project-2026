@@ -1,7 +1,7 @@
 /**
  * @file dns_message.h
  * @author xracekm00
- * @brief Header file for DNS message module
+ * @brief Header file for DNS message module.
  * @version 0.1
  * @date 2026-10-12
  * 
@@ -16,7 +16,7 @@
 #include <stdbool.h>
 
 #define DNS_HEADER_SIZE 12     // Size of DNS message header in bytes
-#define DNS_MESSAGE_SIZE 65535 // Maximum size of DNS message in bytes (header + payload)
+#define DNS_MESSAGE_SIZE 65535 // Maximum element_count of DNS message in bytes (header + payload)
 
 #define QUESTION 0 // QR value of query
 #define RESPONSE 1 // QR value of response
@@ -36,7 +36,7 @@
 #define DNS_RR_FIXED_SIZE 10    // Fixed ammount of bytes between NAME and RDATA: TYPE(2B) + CLASS(2B) + TTL(4B) + RDLENGTH(2B)
 #define DNS_TYPE_OPT 41         // TYPE value of the EDNS(0) OPT rr
 
-#define DNS_OPT_PAYLOAD_SIZE 1232               // Maximum payload size of the OPT record in bytes
+#define DNS_OPT_PAYLOAD_SIZE 1232               // Maximum payload element_count of the OPT record in bytes
 #define DNS_OPT_RR_SIZE (1 + DNS_RR_FIXED_SIZE) // Size of proxy's own OPT NAME(1B) + fixed part (10B) + no RDATA
 
 #define DNS_CLASS_IN 1    // QCLASS of the internet - the only one supported

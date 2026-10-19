@@ -1,7 +1,7 @@
 /**
  * @file error.h
  * @author xracekm00
- * @brief Header file for error handling module
+ * @brief Header file for error handling module.
  * @version 0.1
  * @date 2026-10-04
  * 
