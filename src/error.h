@@ -10,21 +10,9 @@
  */
 #ifndef ERROR_H
 #define ERROR_H
-
-#include "arg_parser.h"
-
-extern InputArgumentsPtr g_args;
-
 typedef enum {
     ERR_FUNCTION = -1,
     EX_INTERNAL = 1,
-
-    //EX_DNS,
-    //EX_SESSION,
-    //EX_TRANSFER,
-    //EX_TIMEOUT,
-    //EX_READING,
-    //EX_WRITING,
 
     EX_USAGE = 64,
     EX_UNAVAILABLE = 69,
@@ -33,7 +21,7 @@ typedef enum {
 
 // ***************************** FUNCTION PROTOTYPES ***************************** //
 
-void cleanup_all();
+void cleanup_all(void);
 
 void error_exit(const char *format, ERROR_CODES error_v, ...);
 

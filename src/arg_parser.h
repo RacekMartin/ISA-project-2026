@@ -14,9 +14,11 @@
 #include <stdbool.h>
 #include <netinet/in.h>
 
-#define MAX_STRING_SIZE 255
-#define DEFAULT_PROG_TIMEOUT_S 3
-#define DEFAULT_PORT 53
+extern InputArgumentsPtr g_args;
+
+#define MAX_STRING_SIZE 255      // Maximum length of string allowed - defined by me as an boundary
+#define DEFAULT_PROG_TIMEOUT_S 3 // Default timeout for upstream resolver progress in seconds
+#define DEFAULT_PORT 53          // Default port to listen on
 
 // Stores all possible input arguments
 typedef struct{
@@ -42,7 +44,7 @@ typedef struct{
 
 // ***************************** FUNCTION PROTOTYPES ***************************** //
 
-void print_help();
+void print_help(void);
 
 InputArgumentsPtr args_ctor();
 
@@ -51,9 +53,3 @@ void args_dtor(InputArgumentsPtr args);
 void parse_args(int argc, char const *argv[], InputArgumentsPtr args);
 
 #endif
-
-
-// Check for duplicate
-// Check whether any value follows the flag
-// Store the value and advance
-// Check DoH URL format

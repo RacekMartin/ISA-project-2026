@@ -14,13 +14,14 @@
 
 // #define _DEFAULT_SOURCE
 
+#include "error.h"
+#include "arg_parser.h"
+#include "proxy_server.h"
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdarg.h>
 
-#include "error.h"
-#include "arg_parser.h"
-#include "proxy_server.h"
 /**
  * @brief Frees the resources used by all global structs 
  *        used throughout modules.
