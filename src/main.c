@@ -1,8 +1,7 @@
 /**
  * @file main.c
  * @author xracekm00
- * @brief The whole protocol logic is implemented in this module.
- *        Also handles signals and global structures cleanup.
+ * @brief Starting point of the proxy server
  * @version 0.1
  * @date 2026-10-04
  * 
@@ -10,14 +9,15 @@
  * 
  */
 
+#include "error.h"
+#include "arg_parser.h"
+#include "proxy_server.h"
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <signal.h>
 
-#include "error.h"
-#include "arg_parser.h"
-#include "proxy_server.h"
 
 // Global structures for cleanup
 InputArgumentsPtr g_args = NULL;

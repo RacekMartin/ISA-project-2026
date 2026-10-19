@@ -27,3 +27,8 @@ https://sourcevu.sysprogs.com/stm32/Libraries/LwIP/symbols/sockaddr_storage
 https://pubs.opengroup.org/onlinepubs/009604499/functions/inet_ntop.html
 https://linux.die.net/man/2/poll
 https://pubs.opengroup.org/onlinepubs/009604499/functions/sendto.html
+https://www.iana.org/assignments/dns-parameters#dns-parameters-4
+https://www.ascii-code.com/
+https://www.iana.org/assignments/dns-parameters#dns-parameters-6
+https://cplusplus.com/reference/cstdio/fflush/?kw=fflush
+https://cplusplus.com/reference/ctime/gmtime/?kw=gmtime

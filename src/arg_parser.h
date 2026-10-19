@@ -14,6 +14,8 @@
 #include <stdbool.h>
 #include <netinet/in.h>
 
+extern InputArgumentsPtr g_args;
+
 #define MAX_STRING_SIZE 255      // Maximum length of string allowed - defined by me as an boundary
 #define DEFAULT_PROG_TIMEOUT_S 3 // Default timeout for upstream resolver progress in seconds
 #define DEFAULT_PORT 53          // Default port to listen on
@@ -42,7 +44,7 @@ typedef struct{
 
 // ***************************** FUNCTION PROTOTYPES ***************************** //
 
-void print_help();
+void print_help(void);
 
 InputArgumentsPtr args_ctor();
 

@@ -10,7 +10,9 @@
  */
 
 #include "dns_message.h"
+#include "arg_parser.h"
 #include "proxy_server.h"
+#include "query_log.h"
 #include "error.h"
 
 #include <stdio.h>
@@ -31,33 +33,6 @@ extern volatile sig_atomic_t stop_signal;
 // Global variable storing information about active sockets
 static int udp_socket_fd[MAX_SOCKET_COUNT] = {INVALID_DESCRIPTOR, INVALID_DESCRIPTOR};
 static int udp_socket_fd_count = 0;
-
-/**
- * @brief Converts a client's socket IP address to text in the format "ip:port"
- * 
- * @param socket_address 
- * @param out 
- * @param out_size 
- */
-static void sockaddr_to_str(const struct sockaddr_storage *socket_address, char *out, size_t out_size){
-    // Buffer big enough to store both IPv4 and IPv6 addresses
-    char ip_string[INET6_ADDRSTRLEN];
-
-    if (socket_address->ss_family == AF_INET){
-        const struct sockaddr_in *host_ipv4_address = (const struct sockaddr_in*)socket_address; 
-        if (inet_ntop(AF_INET, &(host_ipv4_address->sin_addr), ip_string, INET6_ADDRSTRLEN) == NULL){
-            error_exit("Error occurred while converting IPv4 address to readable string form", EX_INTERNAL);
-        }
-        snprintf(out, out_size, "%s:%u", ip_string, ntohs(host_ipv4_address->sin_port));
-    }
-    else{
-        const struct sockaddr_in6 *host_ipv6_address = (const struct sockaddr_in6*)socket_address;
-        if (inet_ntop(AF_INET6, &(host_ipv6_address->sin6_addr), ip_string, INET6_ADDRSTRLEN) == NULL){
-            error_exit("Error occurred while converting IPv6 address to readable string form", EX_INTERNAL);
-        }
-        snprintf(out, out_size, "[%s]:%u", ip_string, ntohs(host_ipv6_address->sin6_port));
-    }
-}
 
 /**
  * @brief Auxiliary function, creates a UDP scoket and binds it to the given local address and port
@@ -120,7 +95,7 @@ static int udp_socket_open(int family, const void* addr, uint16_t port){
 }
 
 /**
- * @brief Receives one datagram from UDP scoket and prints its data to stderr
+ * @brief Receives one datagram from UDP scoket and invokes the logger
  * 
  * @note A single fault datagram can not crash the whole program
  * 
@@ -133,39 +108,31 @@ static void udp_receive(int socket_fd){
     
     struct sockaddr_storage client_address;
     socklen_t client_address_size = sizeof(client_address);
-    int flags = 0;
 
-    ssize_t received_bytes = recvfrom(socket_fd, &(dns_message.bytes), DNS_MESSAGE_SIZE, flags, (struct sockaddr *)&client_address, &client_address_size);
+    ssize_t received_bytes = recvfrom(socket_fd, &(dns_message.bytes), DNS_MESSAGE_SIZE, 0, (struct sockaddr *)&client_address, &client_address_size);
 
     if (received_bytes == ERR_FUNCTION){
         fprintf(stderr, "UDP packet wasn't received successfully: %s\n", strerror(errno));
         return;
     }
 
-    char readable_address[MAX_ADDR_PORT_STR_LEN];
-    sockaddr_to_str(&client_address, readable_address, sizeof(readable_address));
-    fprintf(stderr, "received %zd B from %s\n", received_bytes, readable_address);
-
     dns_check_message(&dns_message, (size_t)received_bytes);
 
-    // CLAUDE
-    fprintf(stderr, "  -> verdict %d, rcode %d, qtype: %d, qclass: %d, qlen: %d\n", dns_message.header.verdict, dns_message.header.rcode, dns_message.query_info.qtype, dns_message.query_info.qclass, dns_message.query_info.qlength);
-
-    if (dns_message.header.verdict == VERDICT_DROPPED){
+    if (dns_message.verdict == VERDICT_DROPPED){
+        query_log_write(&client_address, &dns_message);
         return;
     }
     
     // Build DNS message response
     uint8_t dns_response[DNS_MESSAGE_SIZE];
     memset(dns_response, 0, sizeof(dns_response));
-    
     size_t response_len = dns_build_response(&dns_message, dns_response);
 
+    // Responde from the same socket that received the query
     if (sendto(socket_fd, dns_response, response_len, 0, (struct sockaddr *)&client_address, client_address_size) == ERR_FUNCTION){
         fprintf(stderr, "UDP packet wasn't sent successfully: %s\n", strerror(errno));
-        return;
     }
-
+    query_log_write(&client_address, &dns_message);
 }
 
 /**
@@ -246,7 +213,6 @@ void proxy_server_run(){
             }
         }
 
-        // Print the received datagrams 
         for (int i = 0; i < udp_socket_fd_count; i++){
             if (file_descriptors[i].revents & POLLIN){
                 udp_receive(file_descriptors[i].fd);

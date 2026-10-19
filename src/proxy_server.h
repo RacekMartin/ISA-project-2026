@@ -19,15 +19,13 @@
 
 // Maximum number of sockets, that can be opened at the same time (for now only 2 since only UDP is supported)
 #define MAX_SOCKET_COUNT 2
-// Maximum length of string representation of IP address and port in the format "ip:port" or "[ip]:port"
-#define MAX_ADDR_PORT_STR_LEN (INET6_ADDRSTRLEN + 8)
 
 // ***************************** FUNCTION PROTOTYPES ***************************** //
 
-void proxy_server_cleanup();
+void proxy_server_cleanup(void);
 
-void proxy_server_init();
+void proxy_server_init(void);
 
-void proxy_server_run();
+void proxy_server_run(void);
 
 #endif

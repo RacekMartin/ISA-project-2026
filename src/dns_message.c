@@ -1,7 +1,7 @@
 /**
  * @file dns_message.c
  * @author xracekm00
- * @brief Contains funcion that checks validity and parses the incoming DNS query
+ * @brief
  * @version 0.1
  * @date 2026-10-12
  * 
@@ -9,9 +9,48 @@
  * 
  */
 
+#include "dns_message.h"
+
 #include <string.h>
 #include <stdbool.h>
-#include "dns_message.h"
+
+/**
+ * @brief I let AI generate this table. I found the registry on official
+ *        IANA website, but didn't want ot waste time.
+ *
+ * IANA "Resource Record (RR) TYPEs" registry, state of 2026-10-16:
+ * https://www.iana.org/assignments/dns-parameters/dns-parameters.xhtml#dns-parameters-4
+ * Value 255 is registered as "*", the assignment requires the mnemonic "ANY".
+ */
+static const dns_type_entry_t dns_types[] = {
+    {1, "A"},           {2, "NS"},          {3, "MD"},          {4, "MF"},
+    {5, "CNAME"},       {6, "SOA"},         {7, "MB"},          {8, "MG"},
+    {9, "MR"},          {10, "NULL"},       {11, "WKS"},        {12, "PTR"},
+    {13, "HINFO"},      {14, "MINFO"},      {15, "MX"},         {16, "TXT"},
+    {17, "RP"},         {18, "AFSDB"},      {19, "X25"},        {20, "ISDN"},
+    {21, "RT"},         {22, "NSAP"},       {23, "NSAP-PTR"},   {24, "SIG"},
+    {25, "KEY"},        {26, "PX"},         {27, "GPOS"},       {28, "AAAA"},
+    {29, "LOC"},        {30, "NXT"},        {31, "EID"},        {32, "NIMLOC"},
+    {33, "SRV"},        {34, "ATMA"},       {35, "NAPTR"},      {36, "KX"},
+    {37, "CERT"},       {38, "A6"},         {39, "DNAME"},      {40, "SINK"},
+    {41, "OPT"},        {42, "APL"},        {43, "DS"},         {44, "SSHFP"},
+    {45, "IPSECKEY"},   {46, "RRSIG"},      {47, "NSEC"},       {48, "DNSKEY"},
+    {49, "DHCID"},      {50, "NSEC3"},      {51, "NSEC3PARAM"}, {52, "TLSA"},
+    {53, "SMIMEA"},     {54, "DELEGPARAM"}, {55, "HIP"},        {56, "NINFO"},
+    {57, "RKEY"},       {58, "TALINK"},     {59, "CDS"},        {60, "CDNSKEY"},
+    {61, "OPENPGPKEY"}, {62, "CSYNC"},      {63, "ZONEMD"},     {64, "SVCB"},
+    {65, "HTTPS"},      {66, "DSYNC"},      {67, "HHIT"},       {68, "BRID"},
+    {69, "UNECE"},      {70, "ISO"},
+    {99, "SPF"},        {100, "UINFO"},     {101, "UID"},       {102, "GID"},
+    {103, "UNSPEC"},    {104, "NID"},       {105, "L32"},       {106, "L64"},
+    {107, "LP"},        {108, "EUI48"},     {109, "EUI64"},
+    {128, "NXNAME"},
+    {249, "TKEY"},      {250, "TSIG"},      {251, "IXFR"},      {252, "AXFR"},
+    {253, "MAILB"},     {254, "MAILA"},     {255, "ANY"},       {256, "URI"},
+    {257, "CAA"},       {258, "AVC"},       {259, "DOA"},       {260, "AMTRELAY"},
+    {261, "RESINFO"},   {262, "WALLET"},    {263, "CLA"},       {264, "IPN"},
+    {32768, "TA"},      {32769, "DLV"},     {61440, "DELEG"},
+};
 
 /**
  * @brief Writes 2B long number in network byte order into buffer specified by param.
@@ -28,9 +67,6 @@ static void write_2B(uint8_t *out, size_t offset, uint16_t value){
 
 /**
  * @brief Reads 2B long number stored in network byte order.
- *
- * @note The caller must make sure that offset + 1 < header msg_length.
- *       The maximum value of offset that can be passed is 10.
  * 
  * @param message 
  * @param offset
@@ -47,7 +83,7 @@ static uint16_t read_2B(const uint8_t *message, size_t offset){
  * 
  * @param message 
  * @param msg_length 
- * @param header 
+ * @param query_info 
  * 
  * @return bool - true when parsed successfully, false otherwise
  */
@@ -122,7 +158,7 @@ static bool parse_question(const uint8_t *message, size_t msg_length, query_info
  * @param msg_length 
  * @param offset 
  *
- * @return bool - true when current_label_len was skipped, false otherwise
+ * @return bool - true when name was skipped, false otherwise
  */
 static bool skip_resource_name(const uint8_t *message, size_t msg_length, size_t *offset){
     // Once again, the name consists of labels preceeded with its length specification
@@ -255,16 +291,15 @@ static bool handle_resource_records(const uint8_t *message, size_t msg_length, q
 }
 
 /**
- * @brief Checks the header format of received DNS message and fills the header parameter.
+ * @brief
  * 
- * @param message 
+ * @param dns_message 
  * @param msg_length 
- * @param header 
  */
 void dns_check_message(dns_message_ptr dns_message, size_t msg_length){
     // If the header is shorter then 12B it is considered as invalid
     if (msg_length < DNS_HEADER_SIZE){
-        dns_message->header.verdict = VERDICT_DROPPED;
+        dns_message->verdict = VERDICT_DROPPED;
         return;
     }
     
@@ -279,54 +314,56 @@ void dns_check_message(dns_message_ptr dns_message, size_t msg_length){
     dns_message->header.rd = (flags >> 8 & 0x1);
     dns_message->header.cd = (flags >> 4 & 0x1);
 
-    // When QR = 1, it means the message is a DNS response
+    // QR = 1 means the message is a DNS response
     if (qr == RESPONSE){
-        dns_message->header.verdict = VERDICT_DROPPED;
+        dns_message->verdict = VERDICT_DROPPED;
         return;
     }
     
     // Only standar queries are supported
     if (dns_message->header.opcode != DNS_OPCODE_QUERY){
-        dns_message->header.verdict = VERDICT_INVALID;
+        dns_message->verdict = VERDICT_INVALID;
         dns_message->header.rcode = RCODE_NOTIMP;
         return;
     }
     
     // Only one question per message is supported
     if (qdcount != 1){
-        dns_message->header.verdict = VERDICT_INVALID;
+        dns_message->verdict = VERDICT_INVALID;
         dns_message->header.rcode = RCODE_FORMERR;
         return;
     }
     
     // Parse the question
     if (!parse_question(dns_message->bytes, msg_length, &dns_message->query_info)){
-        dns_message->header.verdict = VERDICT_INVALID;
+        dns_message->verdict = VERDICT_INVALID;
         dns_message->header.rcode = RCODE_FORMERR;
         return;
     }
 
     // Skip the resource records
     if (!handle_resource_records(dns_message->bytes, msg_length, &(dns_message->query_info))){
-        dns_message->header.verdict = VERDICT_INVALID;
+        dns_message->verdict = VERDICT_INVALID;
         dns_message->header.rcode = RCODE_FORMERR;
         return;
     }
     
+    // Only "IN" namespace is supported
     if (dns_message->query_info.qclass != DNS_CLASS_IN){
-        dns_message->header.verdict = VERDICT_INVALID;
+        dns_message->verdict = VERDICT_INVALID;
         dns_message->header.rcode = RCODE_NOTIMP;
         return;
     }
     
-    if (is_zone_transfare(dns_message->query_info.qtype)){
-        dns_message->header.verdict = VERDICT_INVALID;
+    // AXFR or IXFR is not supported
+    if (is_zone_transfer(dns_message->query_info.qtype)){
+        dns_message->verdict = VERDICT_INVALID;
         dns_message->header.rcode = RCODE_REFUSED;
         return;
     }
     
     // TEMPORARY: otherwise the message is valid
-    dns_message->header.verdict = VERDICT_FORWARDED;
+    dns_message->verdict = VERDICT_FORWARDED;
     dns_message->header.rcode = RCODE_SERVFAIL; // Just for now, because it is not handled yet
 }
 
@@ -344,7 +381,7 @@ size_t dns_build_response(dns_message_ptr dns_message, uint8_t *response){
     write_2B(response, 0, dns_message->header.id);
 
     // Set the QR = 1, opcode/RD/CD, RA = 1 and RCODE = result
-    // AA, TC, Z and AD are set by the caller to zero via using memset
+    // AA, TC, Z and AD are set by the caller to zero
     uint16_t flags = 0;
     flags = (1 << 15) | (dns_message->header.opcode << 11) | (dns_message->header.rd << 8) |
             (1 << 7) | (dns_message->header.cd << 4) | dns_message->header.rcode;
@@ -378,4 +415,28 @@ size_t dns_build_response(dns_message_ptr dns_message, uint8_t *response){
     
     // When everything went successfully, return the response size
     return offset;
+}
+
+const char *dns_type_name(uint16_t type){
+    // Linear search might be efficient enugh but since the
+    // array is sorted binary should be slightly better
+
+    int low = 0;
+    int high = sizeof(dns_types)/sizeof(dns_types[0]) - 1;
+    
+    while (low <= high){
+        int mid = low + (high - low) / 2;
+
+        if (dns_types[mid].number == type){
+            return dns_types[mid].name;
+        }
+        else if (dns_types[mid].number < type){
+            low = mid + 1;
+        }
+        else{
+            high = mid - 1;
+        }
+    }
+    
+    return NULL;
 }
