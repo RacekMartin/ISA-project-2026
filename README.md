@@ -33,6 +33,6 @@ https://www.iana.org/assignments/dns-parameters#dns-parameters-6
 https://cplusplus.com/reference/cstdio/fflush/?kw=fflush
 https://cplusplus.com/reference/ctime/gmtime/?kw=gmtime
 http://www.cse.yorku.ca/~oz/hash.html
-
+https://www.calculatorsoup.com/calculators/math/prime-number-calculator.php
 
 

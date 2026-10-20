@@ -16,12 +16,12 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-#define MAX_ARRAY_SIZE 200003 // For the best performance has to be prime number
+#define MAX_ARRAY_SIZE 200003 // Should be prime number
 
 // Pair data type - key and value form a pair in hash table using explicit linking
 typedef struct htab_pair {
     char *key;
-    uint8_t value;
+    void *value;
 }*htab_pair_ptr, htab_pair_t;
 
 // Node data type
