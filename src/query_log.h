@@ -1,7 +1,7 @@
 /**
  * @file query_log.h
  * @author xracekm00
- * @brief Header file for query log module
+ * @brief Header file for query log module.
  * @version 0.1
  * @date 2026-10-12
  * 

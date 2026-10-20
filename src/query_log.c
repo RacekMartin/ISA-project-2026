@@ -1,7 +1,7 @@
 /**
  * @file query_log.c
  * @author xracekm00
- * @brief Implements logging to stdout for received/dropped DNS messages
+ * @brief Implements logging for received/dropped DNS messages.
  * @version 0.1
  * @date 2026-10-18
  * 
@@ -50,17 +50,17 @@ const char *dns_rcode_name(uint8_t rcode){
  * @brief Writes the current time in format specified by the assignment "2026-09-15T09:57:29Z"
  * 
  * @param out 
- * @param size 
+ * @param element_count 
  */
-static void format_timestamp(char *out, size_t size){
+static void format_timestamp(char *out, size_t element_count){
     // Capture the time passed since seed
     time_t now = time(NULL);
 
     // Split the captured seconds into UTC format
     struct tm * utc_time = gmtime(&now);
 
-    if (utc_time == NULL || strftime(out, size, "%Y-%m-%dT%H:%M:%SZ", utc_time) == 0){
-        snprintf(out, size, "-");
+    if (utc_time == NULL || strftime(out, element_count, "%Y-%m-%dT%H:%M:%SZ", utc_time) == 0){
+        snprintf(out, element_count, "-");
     }
 }
 
@@ -112,14 +112,14 @@ static bool special_ch(uint8_t character){
  * 
  * @param question 
  * @param out 
- * @param size 
+ * @param element_count 
  */
-static void format_qname(const uint8_t *dns_message, char *out, size_t size){
+static void format_qname(const uint8_t *dns_message, char *out, size_t element_count){
     size_t offset = DNS_HEADER_SIZE;
     size_t written_chars = 0;
 
     if (dns_message[offset] == 0){
-        snprintf(out, size, ".");
+        snprintf(out, element_count, ".");
         return;
     }
     
@@ -135,14 +135,14 @@ static void format_qname(const uint8_t *dns_message, char *out, size_t size){
 
             // Check if thres enough space in "out" parameter
             // wors case scenario the character has to be stored as "\DDD.\0"
-            if (written_chars + 6 > size){
+            if (written_chars + 6 > element_count){
                 out[written_chars] = '\0';
                 return;
             }
             
             // Handle special characters - see ascii table
             if (character < 0x21 || character > 0x7E){
-                written_chars += (size_t)snprintf(out + written_chars, size - written_chars, "\\%03u", character);
+                written_chars += (size_t)snprintf(out + written_chars, element_count - written_chars, "\\%03u", character);
             }
             else if (special_ch(character)){
                 out[written_chars++] = '\\';

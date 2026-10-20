@@ -1,7 +1,7 @@
 /**
  * @file main.c
  * @author xracekm00
- * @brief Starting point of the proxy server
+ * @brief Starting point of the proxy server.
  * @version 0.1
  * @date 2026-10-04
  * 

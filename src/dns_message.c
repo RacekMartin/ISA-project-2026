@@ -1,7 +1,7 @@
 /**
  * @file dns_message.c
  * @author xracekm00
- * @brief
+ * @brief <Implements logic of>.
  * @version 0.1
  * @date 2026-10-12
  * 
@@ -413,7 +413,7 @@ size_t dns_build_response(dns_message_ptr dns_message, uint8_t *response){
         offset += DNS_OPT_RR_SIZE;
     }
     
-    // When everything went successfully, return the response size
+    // When everything went successfully, return the response element_count
     return offset;
 }
 

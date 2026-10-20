@@ -1,7 +1,7 @@
 /**
  * @file proxy_server.c
  * @author xracekm00
- * @brief Proxy server main logic
+ * @brief <Implements logic of>.
  * @version 0.1
  * @date 2026-10-11
  * 
