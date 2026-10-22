@@ -1,13 +1,16 @@
 /**
  * @file arg_parse.c
  * @author xracekm00
- * @brief Implements logic of argument parsing.
+ * @brief Implementation of argument parser.
  * @version 0.1
  * @date 2026-10-04
  * 
  * @copyright Copyright (c) 2026
  * 
  */
+
+#include "arg_parser.h"
+#include "error.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -17,11 +20,8 @@
 
 #include <arpa/inet.h>
 
-#include "arg_parser.h"
-#include "error.h"
-
 /**
- * @brief Prints instruction on how to use program.
+ * @brief Prints instruction on how to use program
  */
 void print_help(){
     printf("USAGE:\n");
@@ -29,20 +29,20 @@ void print_help(){
     printf("  ./isa-dnsproxy -h | --help\n");
     printf("\nParameters in square brackets are optional while the rest is mandatory.");
     printf("\nParameters can be specified in any order.");
-    printf("Zonefile and blocklist are the only ones  can be repeated.\n");
+    printf("Zonefile and blocklists are the only ones that can be repeated.\n");
     printf("\nOPTIONS:\n");
     printf("  -u DOH_URL     URL of the upstream DoH resolver\n");
     printf("  -p PORT        UDP and TCP port to listen on\n");
     printf("  -a ADDRESS     Local IPv4 or IPv6 address to bind to\n");
     printf("  -z ZONEFILE    File with DNS records under one domain\n");
     printf("  -b BLOCKLIST   File with blocked domains\n");
-    printf("  -w TIMEOUT     Upstream progress timeout in seconds\n");
+    printf("  -w TIMEOUT     Upstream resolver timeout in seconds\n");
     printf("  --insecure     Disables TLS certificate and hostname verification\n");
-    printf("  -h, --help     Prints this help and exits successfully\n");
+    printf("  -h, --help     Prints this help message and exits with zero rcode\n");
 }
 
 /**
- * @brief Destructor for InputArgumentsPtr datatype.
+ * @brief Destructor for InputArgumentsPtr datatype
  * 
  * @param args 
  */
@@ -50,15 +50,15 @@ void args_dtor(InputArgumentsPtr args){
     if (args == NULL)
         return;
 
-    free(args->zonefile);
-    free(args->blocklist);
+    free(args->zone_files);
+    free(args->blocklists);
     free(args);
 
     args = NULL;
 }
 
 /**
- * @brief Constructor for InputArgumentsPtr datatype.
+ * @brief Constructor for InputArgumentsPtr datatype
  * 
  * @return SrcAddressPtr - newly allocated InputArgumentsPtr instance
  */
@@ -68,14 +68,14 @@ InputArgumentsPtr args_ctor(){
         error_exit("Memory allocation failed", EX_INTERNAL);
     }
     
-    args_temp->zonefile = NULL;
-    args_temp->blocklist = NULL;
+    args_temp->zone_files = NULL;
+    args_temp->blocklists = NULL;
 
     return args_temp;
 }
 
 /**
- * @brief Argument parsing function. Fills the InputArgumentsPtr instance.
+ * @brief Performs argument parsing. Fills the InputArgumentsPtr instance.
  * 
  * @param argc 
  * @param argv
@@ -105,16 +105,16 @@ void parse_args(int argc, char const* argv[], InputArgumentsPtr args){
             }
         }
 
-        // Allocate memory based on how many zonefiles and blocklist files were specified
+        // Allocate memory based on how many zone files and blocklists were specified
         if (zf_count > 0){
-            args->zonefile = calloc(zf_count, sizeof(char *));    
-            if (args->zonefile == NULL){
+            args->zone_files = calloc(zf_count, sizeof(char *));    
+            if (args->zone_files == NULL){
                 error_exit("Memory allocation failed", EX_INTERNAL);
             }
         }
         if (bl_count > 0){
-            args->blocklist = calloc(bl_count, sizeof(char *));    
-            if (args->blocklist == NULL){
+            args->blocklists = calloc(bl_count, sizeof(char *));    
+            if (args->blocklists == NULL){
                 error_exit("Memory allocation failed", EX_INTERNAL);
             }
         }
@@ -123,7 +123,7 @@ void parse_args(int argc, char const* argv[], InputArgumentsPtr args){
         for (int i = 1; i < argc; i++){
             if (!strcmp(argv[i], "-u")){
                 // Check for duplicate
-                if (args->doh_url){
+                if (args->doh_url != NULL){
                     error_exit("-u can only be specified once", EX_USAGE);
                 }
                 // Check whether any value follows the flag
@@ -133,13 +133,13 @@ void parse_args(int argc, char const* argv[], InputArgumentsPtr args){
                 // Store the value and advance
                 args->doh_url = argv[++i];
                 // Check DoH URL format
-                if (strncmp(args->doh_url, "http://", 7) && strncmp(args->doh_url, "https://", 8)){
+                if (strncmp(args->doh_url, "http://", 7) != 0 && strncmp(args->doh_url, "https://", 8) != 0){
                     error_exit("Invalid DoH URL format", EX_USAGE);
                 }
             }
             else if (!strcmp(argv[i], "-p")){
                 // Check for duplicate
-                if (args->port){
+                if (args->port != 0){
                     error_exit("-p can only be specified once", EX_USAGE);
                 }
                 // Check whether any value follows the flag
@@ -157,7 +157,7 @@ void parse_args(int argc, char const* argv[], InputArgumentsPtr args){
             }
             else if (!strcmp(argv[i], "-a")){
                 // Check for duplicate
-                if (args->address){
+                if (args->address != NULL){
                     error_exit("-a can only be specified once", EX_USAGE);
                 }
                 // Check whether any value follows the flag
@@ -177,8 +177,6 @@ void parse_args(int argc, char const* argv[], InputArgumentsPtr args){
                 else{
                     args->address_family = AF_INET;
                 }
-                
-                
             }
             else if (!strcmp(argv[i], "-z")){
                 // Check whether any value follows the flag
@@ -186,21 +184,21 @@ void parse_args(int argc, char const* argv[], InputArgumentsPtr args){
                     error_exit("-z requires a following zonfile specification", EX_USAGE);
                 }
                 // Store the value, increment counter and advance
-                args->zonefile[args->zonefile_count] = argv[++i];
+                args->zone_files[args->zonefile_count] = argv[++i];
                 args->zonefile_count++;
             }
             else if (!strcmp(argv[i], "-b")){
                 // Check whether any value follows the flag
                 if (i + 1 >= argc){
-                    error_exit("-b requires a following blocklist specification", EX_USAGE);
+                    error_exit("-b requires a following blocklists specification", EX_USAGE);
                 }
                 // Store the value and advance
-                args->blocklist[args->blocklist_count] = argv[++i];
+                args->blocklists[args->blocklist_count] = argv[++i];
                 args->blocklist_count++;
             }
             else if (!strcmp(argv[i], "-w")){
                 // Check for duplicate
-                if (args->upstream_timeout_s){
+                if (args->upstream_timeout_s != 0){
                     error_exit("-w can only be specified once", EX_USAGE);
                 }
                 // Check whether any value follows the flag
@@ -218,7 +216,7 @@ void parse_args(int argc, char const* argv[], InputArgumentsPtr args){
             }
             else if (!strcmp(argv[i], "--insecure")){
                 // Check for duplicate
-                if (args->insecure){
+                if (args->insecure == true){
                     error_exit("--insecure can only be used once as an argument", EX_USAGE);
                 }
                 // Store flag and continue
@@ -230,23 +228,23 @@ void parse_args(int argc, char const* argv[], InputArgumentsPtr args){
         }
 
         // Check if mandatory argument values were specified
-        if (!args->doh_url){
+        if (args->doh_url == NULL){
             error_exit("Mandatory parameter -u DOH_URL must be specified", EX_USAGE);
         }
 
         // If no port number was specified, use 53
-        if (!args->port){
+        if (args->port == 0){
             args->port = DEFAULT_PORT;
         }
 
-        // If no address was specified set all_local_addresses flag to true
-        if (!args->address){
+        // If no address was specified bound to all local addresses
+        if (args->address == NULL){
             args->address_family = AF_UNSPEC;
         }
 
         // When no timeout was specified, use 3 by default
-        if (!args->upstream_timeout_s){
-            args->upstream_timeout_s = DEFAULT_PROG_TIMEOUT_S;
+        if (args->upstream_timeout_s == 0){
+            args->upstream_timeout_s = DEFAULT_UPSTREAM_TIMEOUT_S;
         }
     }
 }

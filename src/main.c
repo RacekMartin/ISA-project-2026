@@ -26,7 +26,7 @@ InputArgumentsPtr g_args = NULL;
 htab_ptr g_blocklist_table = NULL;
 htab_ptr g_zones_table = NULL; 
 
-// Flag set to one when SIGINT or SIGTERM has to be handled
+// Set to one when SIGINT or SIGTERM has to be handled
 volatile sig_atomic_t stop_signal = 0;
 
 // The following two signal handling functions were genereted by AI
@@ -61,12 +61,12 @@ int main(int argc, char const *argv[])
     g_args = args_ctor();
     parse_args(argc, argv, g_args);
     
-    // Initialize hashtable, parse blocklist and well as zones
+    // Initialize hashtable, parse blocklists and well as zones
     g_blocklist_table = htab_init(MAX_ARRAY_SIZE);
     g_zones_table = htab_init(MAX_ARRAY_SIZE);
     
     for (int i = 0; i < g_args->blocklist_count; i++){
-        blocklist_load(g_args->blocklist[i]);
+        blocklist_load(g_args->blocklists[i]);
     }
 
     // Initialize proxy server

@@ -1,7 +1,7 @@
 /**
- * @file blocklist.c
+ * @file blocklists.c
  * @author xracekm00
- * @brief Implements logic of loading blocklist files into hash table and matching
+ * @brief Implements logic of loading blocklists files into hash table and matching
  *        queried names against those entries.
  * @version 0.1
  * @date 2026-10-20
@@ -23,7 +23,7 @@
 #include <string.h>
 #include <errno.h>
 
-// Names that must be ignored even when present in blocklist file
+// Names that must be ignored even when present in blocklists file
 static const char *ignored_names[] = {
     "localhost", "localhost.localdomain", "local", "broadcasthost",
     "ip6-localhost", "ip6-loopback", "ip6-localnet", "ip6-mcastprefix",
@@ -33,7 +33,7 @@ static const char *ignored_names[] = {
 static FILE *blocklist_fd = NULL;
 
 /**
- * @brief Validates a blocklist name and converts it into DNS wire format.
+ * @brief Validates a blocklists name and converts it into DNS wire format.
  *        All letters are interpreted as lowercase
  * 
  * @param name 
@@ -119,7 +119,7 @@ static bool is_ip6_address(const char *token){
 
 /**
  * @brief Checks if the name passed as a parameter should be ignored
- *        from the blocklist - IPv4 address or belongs to list of ignored names
+ *        from the blocklists - IPv4 address or belongs to list of ignored names
  * 
  * @note The name is passed in lowercase and trailing dot is ignored
  * 
@@ -145,7 +145,7 @@ static bool is_ignored_name(const char *name){
 }
 
 /**
- * @brief Parses one line of blocklist file and stores its entries in blocklist hash table.
+ * @brief Parses one line of blocklists file and stores its entries in blocklists hash table.
  * 
  * @param line 
  * @param blocklist_path 
@@ -197,14 +197,14 @@ static void parse_line(char *line, const char *blocklist_path, size_t line_nb){
 }
 
 /**
- * @brief Loads one blocklist file into the blocklist hashtable
+ * @brief Loads one blocklists file into the blocklists hashtable
  * 
  * @param blocklist_path 
  */
 void blocklist_load(const char *blocklist_path){
     blocklist_fd = fopen(blocklist_path, "r");
     if (blocklist_fd == NULL){
-        error_exit("%s:0: could not open blocklist file", EX_CONFIG, blocklist_path);
+        error_exit("%s:0: could not open blocklists file", EX_CONFIG, blocklist_path);
     }
     
     char *line = NULL;

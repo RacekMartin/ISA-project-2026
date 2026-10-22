@@ -173,7 +173,7 @@ void query_log_write(const struct sockaddr_storage *client, dns_message_ptr dns_
     if (dns_message->query_info.qlength > 0){
         format_qname(dns_message->bytes, qname, sizeof(qname));
 
-        const char *qtype_name = dns_type_name(dns_message->query_info.qtype);
+        const char *qtype_name = dns_type_to_string(dns_message->query_info.qtype);
         if (qtype_name != NULL){
             snprintf(qtype, sizeof(qtype), "%s", qtype_name);
         }
