@@ -53,6 +53,11 @@ htab_ptr htab_init(size_t n){
  * @param h_table 
  */
 void htab_free(htab_ptr h_table){
+    // Check if htabe exist
+    if (h_table == NULL){
+        return;
+    }
+    
     // Iterate through each node of linked list
     node_ptr temp, next;
     for (size_t i = 0; i < h_table->array_size; i++) {
@@ -83,7 +88,7 @@ void htab_free(htab_ptr h_table){
  * @param str 
  * @return size_t 
  */
-static size_t htab_hash_function(char *str){
+static size_t htab_hash_function(const char *str){
     uint32_t h = 0;
     const unsigned char *p;
     for (p = (const unsigned char *)str; *p != '\0'; p++)
@@ -121,17 +126,14 @@ htab_pair_ptr htab_find_element(htab_ptr h_table, const char *key){
  * @param h_table 
  * @param key 
  * @param value 
- * 
- * @return bool 
  */
-bool htab_insert_node(htab_ptr h_table, const char *key, uint8_t value){
-    // First look for such element in existin table
+void htab_insert_node(htab_ptr h_table, const char *key, void *value){
+    // First look for such element in existing table
     htab_pair_ptr existin_element = htab_find_element(h_table, key);
 
     // When element exists, change its value
     if (existin_element != NULL){
         existin_element->value = value;
-        return true;
     }
     
     // Otherwise this item is non existant and has to be created
@@ -154,12 +156,11 @@ bool htab_insert_node(htab_ptr h_table, const char *key, uint8_t value){
     }
     memcpy(new_node->element->key, key, key_size);
 
-    int new_element_idx = htab_hash_function(key) % h_table->array_size;
+    size_t new_element_idx = htab_hash_function(key) % h_table->array_size;
     new_node->next = h_table->node_array[new_element_idx];
     h_table->node_array[new_element_idx] = new_node;
 
     h_table->element_count++;
-    return true;
 }
 
 /**

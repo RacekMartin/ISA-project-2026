@@ -36,6 +36,8 @@
 #define DNS_RR_FIXED_SIZE 10    // Fixed ammount of bytes between NAME and RDATA: TYPE(2B) + CLASS(2B) + TTL(4B) + RDLENGTH(2B)
 #define DNS_TYPE_OPT 41         // TYPE value of the EDNS(0) OPT rr
 
+#define DNS_QUESTION_FIXED_SIZE 4 // Even when the name is empty, there always are QTYPE 2B, QCLASS 2B
+
 #define DNS_OPT_PAYLOAD_SIZE 1232               // Maximum payload element_count of the OPT record in bytes
 #define DNS_OPT_RR_SIZE (1 + DNS_RR_FIXED_SIZE) // Size of proxy's own OPT NAME(1B) + fixed part (10B) + no RDATA
 

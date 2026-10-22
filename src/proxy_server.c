@@ -14,6 +14,7 @@
 #include "proxy_server.h"
 #include "query_log.h"
 #include "error.h"
+#include "blocklist.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -121,6 +122,12 @@ static void udp_receive(int socket_fd){
     if (dns_message.verdict == VERDICT_DROPPED){
         query_log_write(&client_address, &dns_message);
         return;
+    }
+
+    // Check if the valid questions domain name is blocked or not
+    if (message_is_blocked(dns_message)){
+        dns_message.verdict = VERDICT_BLOCKED;
+        dns_message.header.rcode = RCODE_NXDOMAIN;
     }
     
     // Build DNS message response

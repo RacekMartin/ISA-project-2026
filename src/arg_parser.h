@@ -14,8 +14,6 @@
 #include <stdbool.h>
 #include <netinet/in.h>
 
-extern InputArgumentsPtr g_args;
-
 #define MAX_STRING_SIZE 255      // Maximum length of string allowed - defined by me as an boundary
 #define DEFAULT_PROG_TIMEOUT_S 3 // Default timeout for upstream resolver progress in seconds
 #define DEFAULT_PORT 53          // Default port to listen on
@@ -37,6 +35,8 @@ typedef struct{
     long upstream_timeout_s;        // -w Upstream progress timeout in seconds   [by default 3]
     bool insecure;                  //    Disables TLS certificate and hostname verification
 }* InputArgumentsPtr, InputArguments;
+
+extern InputArgumentsPtr g_args;
 
 // returns true when string is a flag - begins with hyphen
 #define is_flag(str) \

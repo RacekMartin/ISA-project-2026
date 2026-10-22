@@ -16,7 +16,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-#define MAX_ARRAY_SIZE 200003 // Should be prime number
+#define MAX_ARRAY_SIZE 200003 // Number od nodes within hash table, prime number for an even spread
 
 // Pair data type - key and value form a pair in hash table using explicit linking
 typedef struct htab_pair {
@@ -34,9 +34,13 @@ struct node{
 // Hash-table data type
 typedef struct{
     size_t element_count;       // number of elements stored in the hash table
-    size_t array_size;          // max number of nodes in hash table
+    size_t array_size;          // max node count of hash table
     node_ptr node_array[];      // array of nodes
 }* htab_ptr, htab_t;
+
+// Global instances of tables declared in main
+extern htab_ptr g_blocklist_table;
+extern htab_ptr g_zones_table;
 
 // ***************************** FUNCTION PROTOTYPES ***************************** //
 
@@ -46,7 +50,9 @@ void htab_free(htab_ptr h_table);
 
 htab_pair_ptr htab_find_element(htab_ptr h_table, const char *key);
 
-bool htab_insert_node(htab_ptr h_table, const char *key, uint8_t value);
+void htab_insert_node(htab_ptr h_table, const char *key, void *value);
 
+// Not necessary but I implemented anyway
+bool htab_erase_node(htab_ptr h_table, const char *key);
 
 #endif
