@@ -12,6 +12,8 @@
 #include "error.h"
 #include "arg_parser.h"
 #include "proxy_server.h"
+#include "hash_table.h"
+#include "blocklist.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -19,13 +21,15 @@
 #include <signal.h>
 
 
-// Global structures for cleanup
+// Global structures instances used throughout modules
 InputArgumentsPtr g_args = NULL;
-// Flag set to one when SIGINT or SIGTERM has to be handled
+htab_ptr g_blocklist_table = NULL;
+htab_ptr g_zones_table = NULL; 
+
+// Set to one when SIGINT or SIGTERM has to be handled
 volatile sig_atomic_t stop_signal = 0;
 
 // The following two signal handling functions were genereted by AI
-
 static void stop_handler(int sig){
     (void)sig;
     stop_signal = 1;
@@ -56,10 +60,19 @@ int main(int argc, char const *argv[])
     // Parsing input arguments
     g_args = args_ctor();
     parse_args(argc, argv, g_args);
+    
+    // Initialize hashtables
+    g_blocklist_table = htab_init(MAX_ARRAY_SIZE);
+    g_zones_table = htab_init(MAX_ARRAY_SIZE);
+    
+    // Parse blocklists and zone files
+    for (int i = 0; i < g_args->blocklist_count; i++){
+        blocklist_load(g_args->blocklists[i]);
+        // TO DO: add zonefile parsing
+    }
 
     // Initialize proxy server
     proxy_server_init();
-
     // Run proxy server
     proxy_server_run();
 

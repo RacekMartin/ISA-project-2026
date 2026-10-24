@@ -10,6 +10,8 @@
  */
 #ifndef ERROR_H
 #define ERROR_H
+
+// Enum for programs return codes
 typedef enum {
     ERR_FUNCTION = -1,
     EX_INTERNAL = 1,
