@@ -25,8 +25,8 @@
 
 // True when message is valid and has matching entry in blockit hash table
 #define message_is_blocked(message) \
-    (message).verdict == VERDICT_FORWARDED && \
-    (blocklist_match(&(message).bytes[DNS_HEADER_SIZE], (message).query_info.qlength - DNS_QUESTION_FIXED_SIZE))
+    ((message).verdict == VERDICT_FORWARDED && \
+    (blocklist_match(&(message).bytes[DNS_HEADER_SIZE], (message).query_info.qlength - DNS_QUESTION_FIXED_SIZE)))
 
 // ***************************** FUNCTION PROTOTYPES ***************************** //
 

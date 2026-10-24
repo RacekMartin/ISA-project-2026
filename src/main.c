@@ -21,7 +21,7 @@
 #include <signal.h>
 
 
-// Global structures used within the modules
+// Global structures instances used throughout modules
 InputArgumentsPtr g_args = NULL;
 htab_ptr g_blocklist_table = NULL;
 htab_ptr g_zones_table = NULL; 
@@ -61,17 +61,18 @@ int main(int argc, char const *argv[])
     g_args = args_ctor();
     parse_args(argc, argv, g_args);
     
-    // Initialize hashtable, parse blocklists and well as zones
+    // Initialize hashtables
     g_blocklist_table = htab_init(MAX_ARRAY_SIZE);
     g_zones_table = htab_init(MAX_ARRAY_SIZE);
     
+    // Parse blocklists and zone files
     for (int i = 0; i < g_args->blocklist_count; i++){
         blocklist_load(g_args->blocklists[i]);
+        // TO DO: add zonefile parsing
     }
 
     // Initialize proxy server
     proxy_server_init();
-
     // Run proxy server
     proxy_server_run();
 

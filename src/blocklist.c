@@ -30,11 +30,12 @@ static const char *ignored_names[] = {
     "ip6-allnodes", "ip6-allrouters", "ip6-allhosts"
 };
 
+// Global blocklist file descriptor
 static FILE *blocklist_fd = NULL;
 
 /**
- * @brief Validates a blocklists name and converts it into DNS wire format.
- *        All letters are interpreted as lowercase
+ * @brief Validates a blocklist entrie's name and converts it to
+ *        DNS wire format. All letters are interpreted as lowercase
  * 
  * @param name 
  * @param wire_format 
@@ -42,8 +43,9 @@ static FILE *blocklist_fd = NULL;
  * @return bool - true when converted successfully, false otherwise
  */
 static bool name_to_wire_format(const char *name, uint8_t *wire_format){
+    // Ignore the trailing dot
     size_t name_len = strlen(name);
-    if (name_len > 0 && name[name_len - 1] == '.'){
+    if (name[name_len - 1] == '.'){
         name_len--;
     }
     
@@ -52,16 +54,17 @@ static bool name_to_wire_format(const char *name, uint8_t *wire_format){
         return false;
     }
  
-    size_t prefix_len_pos = 0; // Stores index where preceeding length B should be
-    size_t out = 1;            // Stores index where next B should be written
+    size_t prefix_len_pos = 0; // Index of preceeding length B
+    size_t out = 1;            // Index where next B should be written
     size_t label_len = 0;
 
+    // Iterate through all characters of the name
     for (size_t i = 0; i < name_len; i++){
-        int character = (uint8_t)name[i];
+        int character = (unsigned char)name[i];
 
-        // Instead of dots there should be label length
+        // Instead of dots there should be label length byte
         if (character == '.'){
-            // Check for empty label
+            // Label can not be empty
             if (label_len == 0){
                 return false;
             }
@@ -72,18 +75,18 @@ static bool name_to_wire_format(const char *name, uint8_t *wire_format){
             continue;
         }
         
-        // Check whetehr the character is valid
-        if (!is_valid_char(character)){
+        // Check whetehr the character is allowed
+        if (!is_allowed_char(character)){
             return false;
         }
         
         wire_format[out++] = tolower(character);
         label_len++;
 
+        // Check if the label length is within bounds
         if (label_len > DNS_MAX_LABEL_LENGTH){
             return false;
         }
-        
     }
     
     // Chcek if the last label is not empty
@@ -97,7 +100,14 @@ static bool name_to_wire_format(const char *name, uint8_t *wire_format){
     return true;
 }
 
-static bool is_ip4_address(const char *token){
+/**
+ * @brief Checks if the name consists of numbers and dots only
+ * 
+ * @param token 
+ *
+ * @return bool - true when it does, false otherwise
+ */
+static bool is_numeric_name(const char *token){
     for (size_t i = 0; i < strlen(token); i++){
         if (token[i] != '.' && !isdigit((int)token[i])){
             return false;
@@ -106,46 +116,39 @@ static bool is_ip4_address(const char *token){
     return true;
 }
 
-/*
-static bool is_ip6_address(const char *token){
-    for (size_t i = 0; i < strlen(token); i++){
-        if (token[i] != ':' && !isalnum((int)token[i]) && (tolower((int)token[i]) < 'a' || tolower((int)token[i]) > 'f')){
-            return false;
-        }
-    }
-    return true;
-}
-*/
-
 /**
- * @brief Checks if the name passed as a parameter should be ignored
- *        from the blocklists - IPv4 address or belongs to list of ignored names
+ * @brief Checks if the name passed as parameter should be ignored even when
+ *        present in blocklists.
  * 
- * @note The name is passed in lowercase and trailing dot is ignored
+ * @note Such names belongs to list of ignored names.
+ *       Funcion requires the name to be passed as lowercase.
+ *       The trailing dot is ignored.
  * 
- * @param token 
+ * @param name 
  *
  * @return bool - true when name is ignored because it belongs to ignored names list, 
  *                false otherwise
  */
 static bool is_ignored_name(const char *name){
+    // Ignore the trailing dot
     size_t name_len = strlen(name);
     if (name[name_len - 1] == '.'){
         name_len--;
     }
     
+    // Look for match in the ignored names table
     size_t entries_count = sizeof(ignored_names)/sizeof(ignored_names[0]);
-
     for (size_t i = 0; i < entries_count; i++){
         if ((strlen(ignored_names[i]) == name_len) && (strncmp(name, ignored_names[i], name_len) == 0)){
             return true;
         }
     }
+
     return false;
 }
 
 /**
- * @brief Parses one line of blocklists file and stores its entries in blocklists hash table.
+ * @brief Parses one line of blocklist entry and stores the data in hash table
  * 
  * @param line 
  * @param blocklist_path 
@@ -160,32 +163,33 @@ static void parse_line(char *line, const char *blocklist_path, size_t line_nb){
     
     // Convert all characters to lowercase
     for (size_t i = 0; i < strlen(line); i++){
-        line[i] = (char)tolower((int)line[i]);
+        line[i] = (unsigned char)tolower((int)line[i]);
     }
 
     const char *delimeters = " \t\n\v\f\r";
     char *token = strtok(line, delimeters);
+
     // Check for empty line
     if (token == NULL){
         return;
     }
 
-    // First token containg colon is IPv6 adress which should be skipped
+    // If first token contains colon, it is considered to be IPv6 adress and should be skipped
     if (strchr(token, ':') != NULL){
         token = strtok(NULL, delimeters);
     }
 
     while (token != NULL){
-        // Every other token should be valid domain namePP
+        // The rest of the tokens should be valid domain names
         uint8_t wire_format[DNS_MAX_NAME_LENGTH];
         if (!name_to_wire_format(token, wire_format)){
             fclose(blocklist_fd);
             free(line);
             error_exit("%s:%zu: Invalid domain name: %s", EX_CONFIG, blocklist_path, line_nb, token);
         }
-        
-        // Insert entry into hash table
-        if(!is_ignored_name(token) && !is_ip4_address(token)){
+
+        // Insert new entry into blocklsist hash table
+        if(!is_ignored_name(token) && !is_numeric_name(token)){
             htab_insert_node(g_blocklist_table, (const char *)wire_format, NULL);
         }
 
@@ -197,11 +201,12 @@ static void parse_line(char *line, const char *blocklist_path, size_t line_nb){
 }
 
 /**
- * @brief Loads one blocklists file into the blocklists hashtable
+ * @brief Loads content of blocklists file into the blocklists hashtable
  * 
  * @param blocklist_path 
  */
 void blocklist_load(const char *blocklist_path){
+    // Create blocklist filedescriptor
     blocklist_fd = fopen(blocklist_path, "r");
     if (blocklist_fd == NULL){
         error_exit("%s:0: could not open blocklists file", EX_CONFIG, blocklist_path);
@@ -211,13 +216,15 @@ void blocklist_load(const char *blocklist_path){
     size_t line_size = 0;
     size_t line_nb = 1;
 
+    // Read lines until EOF is reached or error occures
     while (getline(&line, &line_size, blocklist_fd) != -1){
-        parse_line(line, blocklist_path, line_nb);
-        line_nb++;
+        parse_line(line, blocklist_path, line_nb++);
     }
     
     if (ferror(blocklist_fd)){
-        error_exit("%s:%zu: read error", EX_CONFIG, blocklist_path, ++line_nb);
+        free(line);
+        fclose(blocklist_fd);
+        error_exit("%s:%zu: read error", EX_CONFIG, blocklist_path, line_nb);
     }
 
     free(line);
@@ -225,8 +232,9 @@ void blocklist_load(const char *blocklist_path){
 }
 
 /**
- * @brief Checks whether domain name should be blocker.
- *        Tries the name and all its substrings continuously removing labels from the left
+ * @brief Checks whether domain name or its substring has blocklist entry
+ * 
+ * @note Continuously removes labels from the left
  * 
  * @param qname 
  * @param qname_len 
@@ -245,8 +253,9 @@ bool blocklist_match(const uint8_t *qname, size_t qname_len){
         if (htab_find_element(g_blocklist_table, (const char *)&qname_lower[lookup_start]) != NULL){
             return true;
         }
-        // Advande to the next label
-        lookup_start += 1 + qname_lower[lookup_start];
+        // Advance to the next label
+        lookup_start += (1 + qname_lower[lookup_start]);
     }
+    
     return false;
 }

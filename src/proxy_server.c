@@ -59,7 +59,8 @@ static int udp_socket_open(int family, const void* addr, uint16_t port){
     
     // If family is IPv6, change socket's options to IPv6 only
     if (family == AF_INET6){
-        if (setsockopt(socket_fd, IPPROTO_IPV6, IPV6_V6ONLY, 1, sizeof(int)) == ERR_FUNCTION){
+        int only_ipv6 = 1;
+        if (setsockopt(socket_fd, IPPROTO_IPV6, IPV6_V6ONLY, &only_ipv6, sizeof(int)) == ERR_FUNCTION){
             error_exit("Error occured while setting socket options", EX_INTERNAL);
         }   
     }
@@ -129,7 +130,7 @@ static void udp_receive(int socket_fd){
         dns_message.verdict = VERDICT_BLOCKED;
         dns_message.header.rcode = RCODE_NXDOMAIN;
     }
-    // Otherwise the message is valid and should be forwarded/handled locally
+    
     // Build DNS message response
     uint8_t dns_response[DNS_MESSAGE_SIZE];
     memset(dns_response, 0, sizeof(dns_response));

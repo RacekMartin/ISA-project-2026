@@ -14,7 +14,6 @@
 #include <stdbool.h>
 #include <netinet/in.h>
 
-#define MAX_STRING_SIZE 255          // Maximum length of string allowed - defined by me as boundary
 #define DEFAULT_UPSTREAM_TIMEOUT_S 3 // Default timeout for upstream resolver in seconds
 #define DEFAULT_PORT 53              // Default port to listen on
 

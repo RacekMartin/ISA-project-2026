@@ -16,13 +16,16 @@
 #include <sys/socket.h>
 #include <netinet/in.h>
 
-// Maximum length of string representing IP address and port in the format "ip:port" or "[ip]:port"
-#define LOG_CLIENT_MAX_LEN (INET6_ADDRSTRLEN + 8)
-// Maximum length of string representing the timestamp 
-#define LOG_TIMESTAMP_SIZE 32
-// Maximum length of string representing question name in the log
-#define LOG_QNAME_SIZE (4 * DNS_MAX_NAME_LENGTH + 1)
 
+#define LOG_CLIENT_MAX_LEN (INET6_ADDRSTRLEN + 8) // Max string length of "ip:port" / "[ip]:port"
+
+#define LOG_QNAME_LEN (4 * DNS_MAX_NAME_LENGTH + 1) // Max question name length
+
+#define LOG_TIMESTAMP_LEN 32 // Rounded timestamp string length 
+
+#define LOG_FIELD_SIZE 16 // Rounded qtype/verdict/rcode string length 
+
+#define LOG_MAX_CHAR_LEN 6 // Worst case scenario the character has to be stored as "\DDD.\0"
 
 // ***************************** FUNCTION PROTOTYPES ***************************** //
 

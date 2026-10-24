@@ -73,7 +73,7 @@ static void write_2B(uint8_t *out, size_t offset, uint16_t value){
  * @param buffer 
  * @param offset
  * 
- * @return uint16_t - Number in little endian format
+ * @return uint16_t - Number in host byte order format
  */
 static uint16_t read_2B(const uint8_t *buffer, size_t offset){
     return (uint16_t)(buffer[offset] << 8 | buffer[offset+1]);
@@ -85,7 +85,7 @@ static uint16_t read_2B(const uint8_t *buffer, size_t offset){
  * 
  * @note The question name is in wire format
  * 
- * @param buffer 
+ * @param dns_message 
  * @param msg_length 
  * @param query_info 
  * 
@@ -164,7 +164,7 @@ static bool parse_question(const uint8_t *dns_message, size_t msg_length, query_
 static bool skip_rr_name(const uint8_t *dns_message, size_t msg_length, size_t *offset){
     size_t label_len = 0;
 
-    // Read the whole question name in wire format
+    // Read all the lables of resource record name
     while (true){
         // Check if the offset is within the boundaries
         if ((*offset) >= msg_length){
@@ -258,7 +258,7 @@ static bool handle_rrs(const uint8_t *dns_message, size_t msg_length, query_info
         type = read_2B(dns_message, offset);
         class = read_2B(dns_message, offset + 2);
         rdlength = read_2B(dns_message, offset + 8);
-        // Advance the offset - skips the six bytes mentioned above as well as TTL(2B)
+        // Advance the offset - skip TYPE, CLASS, TTL(4B) and RDLENGTH
         offset += DNS_RR_FIXED_SIZE;
 
         // Check if there is enough space for RDATA
@@ -304,17 +304,9 @@ static bool handle_rrs(const uint8_t *dns_message, size_t msg_length, query_info
  * 
  */
 void dns_check_message(dns_message_ptr dns_message, size_t msg_length){
-    // Check if the header is shorter then 12B
+    // Message shorter than the header is dropped
     if (msg_length < DNS_HEADER_SIZE){
         dns_message->verdict = VERDICT_DROPPED;
-        return;
-    }
-    
-    // Only one question per DNS message is supported
-    uint16_t qdcount = read_2B(dns_message->bytes, 4);
-    if (qdcount != 1){
-        dns_message->verdict = VERDICT_INVALID;
-        dns_message->header.rcode = RCODE_FORMERR;
         return;
     }
 
@@ -336,6 +328,14 @@ void dns_check_message(dns_message_ptr dns_message, size_t msg_length){
     if (dns_message->header.opcode != DNS_OPCODE_QUERY){
         dns_message->verdict = VERDICT_INVALID;
         dns_message->header.rcode = RCODE_NOTIMP;
+        return;
+    }
+
+    // Only one question per DNS message is supported
+    uint16_t qdcount = read_2B(dns_message->bytes, 4);
+    if (qdcount != 1){
+        dns_message->verdict = VERDICT_INVALID;
+        dns_message->header.rcode = RCODE_FORMERR;
         return;
     }
 
@@ -417,7 +417,7 @@ size_t dns_build_response(dns_message_ptr dns_message, uint8_t *response){
         offset += DNS_OPT_RR_SIZE;
     }
     
-    // When everything went successfully, return the response element_count
+    // When everything went successfully, return the response entries_count
     return offset;
 }
 

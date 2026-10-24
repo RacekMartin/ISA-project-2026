@@ -1,7 +1,7 @@
 /**
  * @file blocklists.h
  * @author xracekm00
- * @brief Header file for hash blocklists module.
+ * @brief Header file for blocklist module.
  * @version 0.1
  * @date 2026-10-20
  * 
@@ -22,7 +22,7 @@
 // ********************** MACROS TO MAKE CODE MORE READABLE ********************** //
 
 // Characters allowed within a blocklists label
-#define is_valid_char(c) \
+#define is_allowed_char(c) \
     (isalnum(c) || (c) == '-' || (c) == '_')
 
 // ***************************** FUNCTION PROTOTYPES ***************************** //

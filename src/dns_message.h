@@ -38,8 +38,8 @@
 #define DNS_RR_FIXED_SIZE 10      // Every RR has at least TYPE(2B) + CLASS(2B) + TTL(4B) + RDLENGTH(2B) = 10B
 
 #define DNS_TYPE_OPT 41           // TYPE value of the OPT resource record
-#define DNS_OPT_MIN_SIZE 512      // Minimal size of the OPT record in bytes
-#define DNS_OPT_MAX_SIZE 1232     // Maximal size of the OPT record in bytes
+#define DNS_OPT_MIN_SIZE 512      // Minimal size of UDP payload advertised in OPT class
+#define DNS_OPT_MAX_SIZE 1232     // Maximal size of UDP payload advertised in OPT class
 #define DNS_OPT_RR_SIZE (1 + DNS_RR_FIXED_SIZE) // OPT NAME(1B) + fixed part (10B) + no RDATA
 
 #define DNS_CLASS_IN 1    // QCLASS of the internet, the only one supported
@@ -78,7 +78,7 @@ typedef struct{
     uint16_t id;        // message id
     uint8_t opcode;     // 0 = standard query
     uint8_t rd;         // recursion desired
-    uint8_t cd;         // DNSSEC validation
+    uint8_t cd;         // cheking disabled - DNSSEC validation
     dns_rcode_t rcode;  // response code
 }* dns_header_ptr, dns_header_t;
 
