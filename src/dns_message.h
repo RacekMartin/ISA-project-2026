@@ -122,4 +122,8 @@ size_t dns_build_response(dns_message_ptr dns_message, uint8_t *response);
 
 const char *dns_type_to_string(uint16_t type);
 
+void dns_write_id(uint8_t *message, uint16_t id);
+
+bool dns_check_upstream_response(dns_message_ptr query, const uint8_t *response, size_t response_len);
+
 #endif

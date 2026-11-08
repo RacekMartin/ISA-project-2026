@@ -15,6 +15,7 @@
 #include "query_log.h"
 #include "error.h"
 #include "blocklist.h"
+#include "doh_forwarding.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -94,6 +95,41 @@ static int udp_socket_open(int family, const void* addr, uint16_t port){
 }
 
 /**
+ * @brief Forwards the query to the upstream and creates the response for the client.
+ * 
+ * @note dns_message has to be checked for blocklist record beforehand
+ * 
+ * @param dns_message 
+ * @param message_length 
+ * @param response 
+ * 
+ * @return size_t - response length in bytes
+ */
+static size_t forward_query(dns_message_ptr dns_message, size_t message_length, uint8_t *response){
+    // Set ID to 0
+    dns_write_id(dns_message->bytes, 0);
+
+    // Send query to upstream and validate the response
+    size_t response_len = 0;
+    bool success = doh_send(dns_message->bytes, message_length, response, &response_len);
+    success &= dns_check_upstream_response(dns_message, response, response_len);
+
+    // When everything went successfully relai the andser to the client
+    if (success){
+        dns_write_id(response, dns_message->header.id);
+
+        // Set the DNS rcode value for the logger (the lower 4 bits)
+        dns_message->header.rcode = response[3] & DNS_RCODE_MASK;
+        return response_len;
+    }
+
+    // When something failed, set rcode to SERVFAIL
+    dns_message->header.rcode = RCODE_SERVFAIL;
+    return dns_build_response(dns_message, response);
+    
+}
+
+/**
  * @brief Receives one datagram and invokes the logger
  * 
  * @note One fault datagram doesn't crash the whole program
@@ -134,11 +170,16 @@ static void udp_receive(int socket_fd){
     // Build DNS message response
     uint8_t dns_response[DNS_MESSAGE_SIZE];
     memset(dns_response, 0, sizeof(dns_response));
-    size_t response_len = dns_build_response(&dns_message, dns_response);
+    size_t response_len = 0;
 
-    // Response from the same socket that received the query
+    // Valid query is forworded via DoH to the upstream
+    if (dns_message.verdict == VERDICT_FORWARDED){
+        response_len = forward_query(&dns_message, (size_t)received_bytes, dns_response);
+    }
+    
+    // Responde from the same socket that received the query
     if (sendto(socket_fd, dns_response, response_len, 0, (struct sockaddr *)&client_address, client_address_size) == ERR_FUNCTION){
-        fprintf(stderr, "UDP packet wasn't sent successfully: %s\n", strerror(errno));
+        fprintf(stderr, "Sending DNS response back failed : %s\n", strerror(errno));
     }
     query_log_write(&client_address, &dns_message);
 }
@@ -175,19 +216,6 @@ void proxy_server_init(){
         default:
             break;
     }
-}
-
-/**
- * @brief Closes all open UDP sockets
- */
-void proxy_server_cleanup(){
-    for (int i = 0; i < MAX_SOCKET_COUNT; i++){
-        if (socket_descriptors[i] >= 0){
-            close(socket_descriptors[i]);
-            socket_descriptors[i] = INVALID_DESCRIPTOR;
-        }
-    }
-    socket_fd_count = 0;
 }
 
 /**
@@ -228,4 +256,17 @@ void proxy_server_run(){
             }
         }
     }
+}
+
+/**
+ * @brief Closes all open UDP sockets
+ */
+void proxy_server_cleanup(){
+    for (int i = 0; i < MAX_SOCKET_COUNT; i++){
+        if (socket_descriptors[i] >= 0){
+            close(socket_descriptors[i]);
+            socket_descriptors[i] = INVALID_DESCRIPTOR;
+        }
+    }
+    socket_fd_count = 0;
 }
