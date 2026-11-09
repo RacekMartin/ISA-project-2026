@@ -18,6 +18,7 @@
 #include "arg_parser.h"
 #include "proxy_server.h"
 #include "hash_table.h"
+#include "doh_forwarding.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -37,6 +38,7 @@ void cleanup_all(){
 
     // Close all open socket file descriptors
     proxy_server_cleanup();
+    doh_cleanup();
 }
 
 /**

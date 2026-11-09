@@ -13,6 +13,7 @@
 
 #include <string.h>
 #include <stdbool.h>
+#include <ctype.h>
 
 /**
  * @brief This table is AI generated. I found the registry on official
@@ -367,9 +368,7 @@ void dns_check_message(dns_message_ptr dns_message, size_t msg_length){
         return;
     }
     
-    // TEMPORARY: otherwise the dns_message is valid
     dns_message->verdict = VERDICT_FORWARDED;
-    dns_message->header.rcode = RCODE_SERVFAIL; // Just for now, because forwaedin is not yet implemented
 
     return;
 }
@@ -419,6 +418,70 @@ size_t dns_build_response(dns_message_ptr dns_message, uint8_t *response){
     
     // When everything went successfully, return the response entries_count
     return offset;
+}
+
+/**
+ * @brief Writes the message ID into the first two bytes of the message
+ * 
+ * @note Used during DoH forwarding. At first, sets ID to 0 before forwarding.
+ *       Than sets the ID back to the previous value before DNS response to the client.
+ * 
+ * @param message 
+ * @param id 
+ */
+void dns_write_id(uint8_t *message, uint16_t id){
+    write_2B(message, 0, id);
+}
+
+/**
+ * @brief Checks if the upstream's response is valid
+ * 
+ * @param query 
+ * @param response 
+ * @param response_len 
+ * 
+ * @return bool - true when the response is OK, false otherwise
+ */
+bool dns_check_upstream_response(dns_message_ptr query, const uint8_t *response, size_t response_len){
+    size_t qlength = query->query_info.qlength;
+
+    // Check if the response is within dns message bounds
+    if (response_len < DNS_HEADER_SIZE || response_len > DNS_MESSAGE_SIZE){
+        return false;
+    }
+    
+    // Check if the QR == 1, OPCODE == 0 and the response holds one question only
+    uint16_t flags = read_2B(response, 2);
+    uint16_t qdcount = read_2B(response, 4);
+
+    uint8_t qr = (flags >> 15 & 0x1);
+    uint8_t opcode = (flags >> 11 & 0xF);
+
+    if ((qr != RESPONSE) || (opcode != DNS_OPCODE_QUERY) || (qdcount != 1)){
+        return false;
+    }
+
+    // The whole question has to fit into the response before comparing it
+    if (DNS_HEADER_SIZE + qlength > response_len){
+        return false;
+    }
+    
+    const uint8_t *query_question = query->bytes + DNS_HEADER_SIZE;
+    const uint8_t *response_question = response + DNS_HEADER_SIZE;
+    size_t qname_len = qlength - DNS_QUESTION_FIXED_SIZE;
+
+    // Make sure the question in clients query and upstream response stay the same
+    for (size_t i = 0; i < qname_len; i++){
+        if (tolower(query_question[i]) != tolower(response_question[i])){
+            return false;
+        }
+    }
+    if (memcmp(query_question + qname_len, response_question + qname_len, DNS_QUESTION_FIXED_SIZE) != 0){
+        return false;
+    }
+    
+    // The upstream response is valid
+    return true;
 }
 
 /**

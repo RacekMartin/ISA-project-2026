@@ -35,3 +35,5 @@ https://cplusplus.com/reference/ctime/gmtime/?kw=gmtime
 http://www.cse.yorku.ca/~oz/hash.html
 https://www.calculatorsoup.com/calculators/math/prime-number-calculator.php
 https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Messages
+https://curl.se/libcurl/c/libcurl.html
+https://curl.se/libcurl/c/CURLOPT_WRITEFUNCTION.html

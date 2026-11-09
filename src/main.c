@@ -14,12 +14,12 @@
 #include "proxy_server.h"
 #include "hash_table.h"
 #include "blocklist.h"
+#include "doh_forwarding.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <signal.h>
-
 
 // Global structures instances used throughout modules
 InputArgumentsPtr g_args = NULL;
@@ -71,6 +71,8 @@ int main(int argc, char const *argv[])
         // TO DO: add zonefile parsing
     }
 
+    // Initialize DoH forwarding before proxy
+    doh_init();
     // Initialize proxy server
     proxy_server_init();
     // Run proxy server
