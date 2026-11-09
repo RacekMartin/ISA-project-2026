@@ -125,7 +125,7 @@ static size_t forward_query(dns_message_ptr dns_message, size_t message_length, 
 
     // When something failed, set rcode to SERVFAIL
     dns_message->header.rcode = RCODE_SERVFAIL;
-    return dns_build_response(dns_message, response);
+    return 0;
     
 }
 
@@ -177,6 +177,11 @@ static void udp_receive(int socket_fd){
         response_len = forward_query(&dns_message, (size_t)received_bytes, dns_response);
     }
     
+    // For inbalid, blocked o failed queties, build proxy's own response
+    if (response_len == 0){
+        response_len = dns_build_response(&dns_message, dns_response);
+    }
+
     // Responde from the same socket that received the query
     if (sendto(socket_fd, dns_response, response_len, 0, (struct sockaddr *)&client_address, client_address_size) == ERR_FUNCTION){
         fprintf(stderr, "Sending DNS response back failed : %s\n", strerror(errno));

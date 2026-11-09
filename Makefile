@@ -58,7 +58,7 @@ clean:
 	rm -f src/*.o isa-dnsproxy
 
 test: isa-dnsproxy
-	tests/tests.sh ./isa-dnsproxy
+	python3 tests/run_tests.py --binary ./isa-dnsproxy
 
 valgrind: isa-dnsproxy
 	$(shell which valgrind) --leak-check=full --show-leak-kinds=all ./isa-dnsproxy -u https://cloudflare-dns.com/dns-query -p 5300 -b list.txt	
