@@ -4,12 +4,12 @@
  * @brief Implements:
  *  - error printing and program exitting function,
  *  - global structures clean-up function.
- * 
+ *
  * @version 0.1
  * @date 2026-10-04
- * 
+ *
  * @copyright Copyright (c) 2026
- * 
+ *
  */
 
 // #define _DEFAULT_SOURCE
@@ -27,14 +27,14 @@
 /**
  * @brief Frees the global structures used throughout modules
  */
-void cleanup_all(){
+void cleanup_all() {
     args_dtor(g_args);
-    htab_free(g_blocklist_table);
-    htab_free(g_zones_table);
+    htab_free(g_blocklist_table, HTAB_BLOCKLIST);
+    htab_free(g_zone_table, HTAB_ZONEFILE);
 
     g_args = NULL;
     g_blocklist_table = NULL;
-    g_zones_table = NULL;
+    g_zone_table = NULL;
 
     // Close all open socket file descriptors
     proxy_server_cleanup();
@@ -42,19 +42,19 @@ void cleanup_all(){
 }
 
 /**
- * @brief Variadic function for printing errors. 
+ * @brief Variadic function for printing errors.
  *        Terminates program with corrseponding error code.
  *        Performs memory clean up before exitting.
- * 
- * @param format 
- * @param error_v 
- * @param ... 
+ *
+ * @param format
+ * @param error_v
+ * @param ...
  */
-void error_exit(const char *format, ERROR_CODES error_v, ...){
+void error_exit(const char *format, ERROR_CODES error_v, ...) {
     va_list args;
     va_start(args, error_v);
 
-    //fprintf(stderr, "Error: ");
+    // fprintf(stderr, "Error: ");
     vfprintf(stderr, format, args);
     fprintf(stderr, "\n");
 

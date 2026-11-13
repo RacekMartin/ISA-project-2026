@@ -37,13 +37,19 @@
 #define DNS_QUESTION_FIXED_SIZE 4 // Every question has at least QTYPE(2B) + QCLASS(2B) = 4B
 #define DNS_RR_FIXED_SIZE 10      // Every RR has at least TYPE(2B) + CLASS(2B) + TTL(4B) + RDLENGTH(2B) = 10B
 
-#define DNS_TYPE_OPT 41           // TYPE value of the OPT resource record
 #define DNS_OPT_MIN_SIZE 512      // Minimal size of UDP payload advertised in OPT class
 #define DNS_OPT_MAX_SIZE 1232     // Maximal size of UDP payload advertised in OPT class
 #define DNS_OPT_RR_SIZE (1 + DNS_RR_FIXED_SIZE) // OPT NAME(1B) + fixed part (10B) + no RDATA
 
 #define DNS_CLASS_IN 1    // QCLASS of the internet, the only one supported
 
+#define DNS_TYPE_A 1      // IPv4 address
+#define DNS_TYPE_NS 2     // Name server
+#define DNS_TYPE_CNAME 5  // alternative name
+#define DNS_TYPE_SOA 6    // start of authority (for zone files)
+#define DNS_TYPE_MX 15    // mail server
+#define DNS_TYPE_AAAA 28  // IPv6 address
+#define DNS_TYPE_OPT 41   // OPT resource record
 #define DNS_TYPE_IXFR 251 // Incremental zone transfer
 #define DNS_TYPE_AXFR 252 // Full zone transfer
 
@@ -120,10 +126,12 @@ void dns_check_message(dns_message_ptr dns_message, size_t length);
 
 size_t dns_build_response(dns_message_ptr dns_message, uint8_t *response);
 
-const char *dns_type_to_string(uint16_t type);
-
 void dns_write_id(uint8_t *message, uint16_t id);
 
 bool dns_check_upstream_response(dns_message_ptr query, const uint8_t *response, size_t response_len);
+
+const char *dns_type_to_string(uint16_t type);
+
+bool get_dns_type(char *name, uint16_t *type);
 
 #endif

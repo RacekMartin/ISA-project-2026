@@ -14,6 +14,7 @@
  */
 
 #include "hash_table.h"
+#include "zones.h"
 #include "error.h"
 
 #include <stdio.h>
@@ -54,7 +55,7 @@ htab_ptr htab_init(size_t node_count){
  * 
  * @param h_table 
  */
-void htab_free(htab_ptr h_table){
+void htab_free(htab_ptr h_table, htable_usage usage){
     // Check if hash table exist to prevent double free
     if (h_table == NULL){
         return;
@@ -69,6 +70,21 @@ void htab_free(htab_ptr h_table){
         while (temp != NULL) {
             next = temp->next;
 
+            if (usage == HTAB_ZONEFILE && temp->pair->value != NULL){
+                zone_node_ptr zone_node = temp->pair->value;
+
+                // Iterate through zone RR linked list and free all entries
+                zone_rrecord_ptr record = zone_node->records;
+                while (record != NULL){
+                    zone_rrecord_ptr next_record = record->next_rr;
+                    free(record);
+                    record = next_record;
+                }
+                
+                // Free the hash table "value" itself
+                free(zone_node);
+            }
+            
             free(temp->pair->key);
             free(temp->pair);
             free(temp);
@@ -139,11 +155,11 @@ htab_pair_ptr htab_find_element(htab_ptr h_table, const char *key){
  */
 void htab_insert_node(htab_ptr h_table, const char *key, void *value){
     // First look for such pair in existing table
-    htab_pair_ptr existin_entry = htab_find_element(h_table, key);
+    htab_pair_ptr existing_entry = htab_find_element(h_table, key);
 
     // Check if such pair already exists
-    if (existin_entry != NULL){
-        existin_entry->value = value;
+    if (existing_entry != NULL){
+        existing_entry->value = value;
         return;
     }
     

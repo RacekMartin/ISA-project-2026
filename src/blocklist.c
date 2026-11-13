@@ -1,7 +1,7 @@
 /**
  * @file blocklists.c
  * @author xracekm00
- * @brief Implements logic of loading blocklists files into hash table and matching
+ * @brief Implements logic of blocklists loading into hash table and matching
  *        queried names against those entries.
  * @version 0.1
  * @date 2026-10-20
@@ -32,6 +32,21 @@ static const char *ignored_names[] = {
 
 // Global blocklist file descriptor
 static FILE *blocklist_fd = NULL;
+static char *blocklist_line = NULL;
+
+/**
+ * @brief Releases file descriptor, frees line buffer and exits with 
+ *        corresponding error code
+ * 
+ * @param message 
+ */
+static void blocklist_error(const char *blocklist_path, size_t line_nb, const char *message) {
+    if (blocklist_fd != NULL) {
+        fclose(blocklist_fd);
+        free(blocklist_line);
+    }
+    error_exit("%s:%zu: %s", EX_CONFIG, blocklist_path, line_nb, message);
+}
 
 /**
  * @brief Validates a blocklist entrie's name and converts it to
@@ -42,7 +57,7 @@ static FILE *blocklist_fd = NULL;
  *
  * @return bool - true when converted successfully, false otherwise
  */
-static bool name_to_wire_format(const char *name, uint8_t *wire_format){
+bool name_to_wire_format(const char *name, uint8_t *wire_format){
     // Ignore the trailing dot
     size_t name_len = strlen(name);
     if (name[name_len - 1] == '.'){
@@ -150,24 +165,23 @@ static bool is_ignored_name(const char *name){
 /**
  * @brief Parses one line of blocklist entry and stores the data in hash table
  * 
- * @param line 
  * @param blocklist_path 
  * @param line_nb 
  */
-static void parse_line(char *line, const char *blocklist_path, size_t line_nb){
+static void parse_line(const char *blocklist_path, size_t line_nb){
     // Locate the # and get rid of the rest of the line
-    char *comment_pos = strchr(line, '#');
+    char *comment_pos = strchr(blocklist_line, '#');
     if (comment_pos != NULL){
         *comment_pos = '\0';
     }
     
     // Convert all characters to lowercase
-    for (size_t i = 0; i < strlen(line); i++){
-        line[i] = (unsigned char)tolower((int)line[i]);
+    for (size_t i = 0; i < strlen(blocklist_line); i++){
+        blocklist_line[i] = (unsigned char)tolower((int)blocklist_line[i]);
     }
 
     const char *delimeters = " \t\n\v\f\r";
-    char *token = strtok(line, delimeters);
+    char *token = strtok(blocklist_line, delimeters);
 
     // Check for empty line
     if (token == NULL){
@@ -183,9 +197,7 @@ static void parse_line(char *line, const char *blocklist_path, size_t line_nb){
         // The rest of the tokens should be valid domain names
         uint8_t wire_format[DNS_MAX_NAME_LENGTH];
         if (!name_to_wire_format(token, wire_format)){
-            fclose(blocklist_fd);
-            free(line);
-            error_exit("%s:%zu: Invalid domain name: %s", EX_CONFIG, blocklist_path, line_nb, token);
+            blocklist_error(blocklist_path, line_nb, "Invalid domain name");
         }
 
         // Insert new entry into blocklsist hash table
@@ -212,22 +224,20 @@ void blocklist_load(const char *blocklist_path){
         error_exit("%s:0: could not open blocklists file", EX_CONFIG, blocklist_path);
     }
     
-    char *line = NULL;
     size_t line_size = 0;
     size_t line_nb = 1;
 
     // Read lines until EOF is reached or error occures
-    while (getline(&line, &line_size, blocklist_fd) != -1){
-        parse_line(line, blocklist_path, line_nb++);
+    while (getline(&blocklist_line, &line_size, blocklist_fd) != -1){
+        parse_line(blocklist_path, line_nb++);
     }
     
     if (ferror(blocklist_fd)){
-        free(line);
-        fclose(blocklist_fd);
-        error_exit("%s:%zu: read error", EX_CONFIG, blocklist_path, line_nb);
+        blocklist_error(blocklist_path, line_nb, "read error");
     }
 
-    free(line);
+    free(blocklist_line);
+    blocklist_line = NULL;
     fclose(blocklist_fd);
 }
 

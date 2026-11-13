@@ -9,6 +9,7 @@
  * 
  */
 
+#include "zones.h"
 #include "dns_message.h"
 #include "arg_parser.h"
 #include "proxy_server.h"

@@ -516,3 +516,31 @@ const char *dns_type_to_string(uint16_t type){
     // No match found
     return NULL;
 }
+
+/**
+ * @brief Checks whether the type parameter belongs to IANA rr types table.
+ *        If it does, stores its numeric value into type parameter
+ * 
+ * @param name 
+ * @param type 
+ *
+ * @return bool - true when type is one of registered IANA types, false otherwise
+ */
+bool get_dns_type(char *name, uint16_t *type){
+    // Convert to UPPER case
+    for (size_t i = 0; name[i] != '\0'; i++){
+        name[i] = (char)toupper((unsigned char)name[i]);
+    }
+
+    // Search fot match in the IANA RR table
+    size_t entries_count = sizeof(dns_types)/sizeof(dns_types[0]);
+    
+    for (size_t i = 0; i < entries_count; i++){
+        if (!strcmp(name, dns_types[i].name)){
+            *type = dns_types[i].number;
+            return true;
+        }
+    }
+
+    return false;
+}
