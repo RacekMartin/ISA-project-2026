@@ -105,6 +105,8 @@ static void sockaddr_to_str(const struct sockaddr_storage *socket_address, char 
  * 
  * @note ".;()@$\"\\" that
  * 
+ * @param character 
+ * 
  * @return bool - true when character is special, false otherwise
  */
 static bool special_ch(uint8_t character){

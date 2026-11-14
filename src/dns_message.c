@@ -377,6 +377,9 @@ void dns_check_message(dns_message_ptr dns_message, size_t msg_length){
  * @brief Builds a proxy's own DNS response which consists of:
  *        header, the copied question (if parsed) and OPT (if specified)
  * 
+ * @note For VERDICT_LOCAL the zone module has already written "records_length" bytes
+ *       right after the question. This function has to skip them without overwriting
+ * 
  * @param dns_message
  * @param response
  * 
@@ -390,13 +393,18 @@ size_t dns_build_response(dns_message_ptr dns_message, uint8_t *response){
     uint16_t flags = 0;
     flags = (1 << 15) | (dns_message->header.opcode << 11) | (dns_message->header.rd << 8) |
             (1 << 7) | (dns_message->header.cd << 4) | dns_message->header.rcode;
+    // If the verdic is VERDCIT_LOCAL set AA flag to one as well
+    if (dns_message->verdict == VERDICT_LOCAL){
+        flags |= (1 << 10);
+    }
+    // Write the flags into the response
     write_2B(response, 2, flags);
 
     // QDCOUNT, ANCOUNT, NSCOUNT, ARCOUNT
-    write_2B(response, 4, dns_message->query_info.qlength > 0 ? 1 : 0);
-    write_2B(response, 6, 0);
-    write_2B(response, 8, 0);
-    write_2B(response, 10, dns_message->query_info.has_opt ? 1 : 0);
+    write_2B(response, 4, (dns_message->query_info.qlength > 0) ? 1 : 0);
+    write_2B(response, 6, dns_message->header.ancount);
+    write_2B(response, 8, dns_message->header.nscount);
+    write_2B(response, 10, (dns_message->query_info.has_opt) ? 1 : 0);
 
     // Copy the question if parsed successfully
     size_t offset = DNS_HEADER_SIZE;
@@ -404,6 +412,9 @@ size_t dns_build_response(dns_message_ptr dns_message, uint8_t *response){
         memcpy(response + offset, dns_message->bytes + DNS_HEADER_SIZE, dns_message->query_info.qlength);
         offset += dns_message->query_info.qlength;
     }
+
+    // Answer and authority RRs are already written in the response by zones module, skip them
+    offset += dns_message->records_length;
 
     // Set the bare OPT record if  OPT was present in additional question section
     if (dns_message->query_info.has_opt){
@@ -515,4 +526,32 @@ const char *dns_type_to_string(uint16_t type){
     
     // No match found
     return NULL;
+}
+
+/**
+ * @brief Checks whether the type parameter belongs to IANA rr types table.
+ *        If it does, stores its numeric value into type parameter
+ * 
+ * @param name 
+ * @param type 
+ *
+ * @return bool - true when type is one of registered IANA types, false otherwise
+ */
+bool get_dns_type(char *name, uint16_t *type){
+    // Convert to UPPER case
+    for (size_t i = 0; name[i] != '\0'; i++){
+        name[i] = (char)toupper((unsigned char)name[i]);
+    }
+
+    // Search fot match in the IANA RR table
+    size_t entries_count = sizeof(dns_types)/sizeof(dns_types[0]);
+    
+    for (size_t i = 0; i < entries_count; i++){
+        if (!strcmp(name, dns_types[i].name)){
+            *type = dns_types[i].number;
+            return true;
+        }
+    }
+
+    return false;
 }

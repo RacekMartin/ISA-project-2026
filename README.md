@@ -37,3 +37,4 @@ https://www.calculatorsoup.com/calculators/math/prime-number-calculator.php
 https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Messages
 https://curl.se/libcurl/c/libcurl.html
 https://curl.se/libcurl/c/CURLOPT_WRITEFUNCTION.html
+https://man7.org/linux/man-pages/man3/getline.3.html

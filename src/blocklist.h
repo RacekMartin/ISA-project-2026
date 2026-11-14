@@ -31,4 +31,6 @@ bool blocklist_match(const uint8_t *qname, size_t qname_len);
 
 void blocklist_load(const char *blocklist_path);
 
+bool name_to_wire_format(const char *name, uint8_t *wire_format);
+
 #endif
