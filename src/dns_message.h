@@ -43,6 +43,7 @@
 
 #define DNS_CLASS_IN 1    // QCLASS of the internet, the only one supported
 
+
 #define DNS_TYPE_A 1      // IPv4 address
 #define DNS_TYPE_NS 2     // Name server
 #define DNS_TYPE_CNAME 5  // alternative name
@@ -52,6 +53,7 @@
 #define DNS_TYPE_OPT 41   // OPT resource record
 #define DNS_TYPE_IXFR 251 // Incremental zone transfer
 #define DNS_TYPE_AXFR 252 // Full zone transfer
+#define DNS_TYPE_ANY 255  // All available RRs
 
 #define DNS_MAX_NAME_LENGTH 255 // Maximum length of a domain name in wire format
 
@@ -86,6 +88,8 @@ typedef struct{
     uint8_t rd;         // recursion desired
     uint8_t cd;         // cheking disabled - DNSSEC validation
     dns_rcode_t rcode;  // response code
+    uint16_t ancount;   // answer RR count by zone module
+    uint16_t nscount;   // authority RR count by zone module
 }* dns_header_ptr, dns_header_t;
 
 // Data type storing additional inforamtion about queried question
@@ -103,9 +107,10 @@ typedef struct{
 typedef struct{
     dns_header_t header;
     uint8_t bytes[DNS_MESSAGE_SIZE];
-
+    
     dns_verdict_t verdict;   // message processing result
     query_info_t query_info; // information extracted from the question
+    size_t records_length;   // Ammount of zone RRs bytes stored after the question
 } *dns_message_ptr, dns_message_t;
 
 // Data type representing an entry of IANA resource recorde register

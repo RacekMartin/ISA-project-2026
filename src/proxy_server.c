@@ -1,7 +1,8 @@
 /**
  * @file proxy_server.c
  * @author xracekm00
- * @brief <Implements logic of>.
+ * @brief Implements the logic of UDP comunication, initializes proxy servers
+ *        main poll loop and processes received DNS messages suitably
  * @version 0.1
  * @date 2026-10-11
  * 
@@ -115,7 +116,7 @@ static size_t forward_query(dns_message_ptr dns_message, size_t message_length, 
     bool success = doh_send(dns_message->bytes, message_length, response, &response_len);
     success &= dns_check_upstream_response(dns_message, response, response_len);
 
-    // When everything went successfully relai the andser to the client
+    // When everything went successfully send the andser to the client
     if (success){
         dns_write_id(response, dns_message->header.id);
 
@@ -126,8 +127,8 @@ static size_t forward_query(dns_message_ptr dns_message, size_t message_length, 
 
     // When something failed, set rcode to SERVFAIL
     dns_message->header.rcode = RCODE_SERVFAIL;
-    return 0;
     
+    return 0;
 }
 
 /**
@@ -146,8 +147,10 @@ static void udp_receive(int socket_fd){
     struct sockaddr_storage client_address;
     socklen_t client_address_size = sizeof(client_address);
 
-    ssize_t received_bytes = recvfrom(socket_fd, &(dns_message.bytes), DNS_MESSAGE_SIZE, 0, (struct sockaddr *)&client_address, &client_address_size);
+    ssize_t received_bytes = recvfrom(socket_fd, &(dns_message.bytes), DNS_MESSAGE_SIZE, 0,
+        (struct sockaddr *)&client_address, &client_address_size);
 
+    // Program has to continue when one of DNS queries wasn't reeceived successfully
     if (received_bytes == ERR_FUNCTION){
         fprintf(stderr, "UDP packet wasn't received successfully: %s\n", strerror(errno));
         return;
@@ -156,38 +159,56 @@ static void udp_receive(int socket_fd){
     // Check if the received DNS message is valid and parse its information
     dns_check_message(&dns_message, (size_t)received_bytes);
 
-    // If the message should be dropped, log it and continue
+    /**
+     * @note If the message should be dropped, log it to stderr and continue.
+     *       Otherwise it should be answered suitably
+     */
     if (dns_message.verdict == VERDICT_DROPPED){
         query_log_write(&client_address, &dns_message);
         return;
     }
 
-    // If the message is valid, check if the domain name is blocked
-    if (message_is_blocked(dns_message)){
-        dns_message.verdict = VERDICT_BLOCKED;
-        dns_message.header.rcode = RCODE_NXDOMAIN;
-    }
-    
-    // Build DNS message response
+    // Initialize DNS message response
     uint8_t dns_response[DNS_MESSAGE_SIZE];
     memset(dns_response, 0, sizeof(dns_response));
     size_t response_len = 0;
 
-    // Valid query is forworded via DoH to the upstream
-    if (dns_message.verdict == VERDICT_FORWARDED){
+    /**     
+     * @note Firstly, try answering the DNS query locally. Has priority beefore blocklist check.
+     *       If handled successfully move on to the next DNS query
+     */
+    if (answer_locally(dns_message)){
+        zone_resolve(&dns_message, dns_response);
+    }
+    
+    /**     
+     * @note Secondly, chcek if the queried name has an blocklist entry.
+     */
+    if (message_is_blocked(dns_message)){
+        dns_message.verdict = VERDICT_BLOCKED;
+        dns_message.header.rcode = RCODE_NXDOMAIN;
+    }
+
+    /**     
+     * @note Thirdly, the message is valid but the answer is uknown.
+     *       Should be passed to the upstream via DoH
+     */
+    if (send_to_upstream(dns_message)){
         response_len = forward_query(&dns_message, (size_t)received_bytes, dns_response);
     }
     
-    // For inbalid, blocked o failed queties, build proxy's own response
+    // Check if upstream was able to answer successfully, if not proxy builds the response
     if (response_len == 0){
         response_len = dns_build_response(&dns_message, dns_response);
     }
 
-    // Responde from the same socket that received the query
+    // DNS response sent from the same socket that received the DNS query
     if (sendto(socket_fd, dns_response, response_len, 0, (struct sockaddr *)&client_address, client_address_size) == ERR_FUNCTION){
         fprintf(stderr, "Sending DNS response back failed : %s\n", strerror(errno));
     }
     query_log_write(&client_address, &dns_message);
+
+    return;
 }
 
 /**
@@ -222,6 +243,8 @@ void proxy_server_init(){
         default:
             break;
     }
+
+    return;
 }
 
 /**
@@ -262,6 +285,8 @@ void proxy_server_run(){
             }
         }
     }
+
+    return;
 }
 
 /**
@@ -275,4 +300,6 @@ void proxy_server_cleanup(){
         }
     }
     socket_fd_count = 0;
+
+    return;
 }

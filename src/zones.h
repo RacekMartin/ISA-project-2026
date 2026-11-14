@@ -18,7 +18,9 @@
 
 #define ZONE_MAX_RDATA_SIZE                                                                        \
     (2 * DNS_MAX_NAME_LENGTH + 5 * 4) // SOA: mname, rname, serial, refresh, retry, expire, minimum
-#define ZONE_MAX_TOKENS 11
+#define ZONE_MAX_TOKENS 11            // Maximum ammout of tokens per one line
+#define ZONE_MAX_CNAME_HOPS 8         // Max CNAME RRs returned within one answer
+
 #define ZONE_MAX_TTL 2147483647
 #define ZONE_MAX_SOA_COUNTER 4294967295UL
 #define ZONE_MAX_MX_PREF 65535
@@ -75,5 +77,7 @@ typedef struct {
 // ***************************** FUNCTION PROTOTYPES ***************************** //
 
 void zonefile_load(const char *zonefile_path);
+
+bool zone_resolve(dns_message_ptr dns_message, uint8_t *response);
 
 #endif

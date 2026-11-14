@@ -38,6 +38,8 @@ static char *blocklist_line = NULL;
  * @brief Releases file descriptor, frees line buffer and exits with 
  *        corresponding error code
  * 
+ * @param blocklist_path 
+ * @param line_nb 
  * @param message 
  */
 static void blocklist_error(const char *blocklist_path, size_t line_nb, const char *message) {
@@ -228,7 +230,7 @@ void blocklist_load(const char *blocklist_path){
     size_t line_nb = 1;
 
     // Read lines until EOF is reached or error occures
-    while (getline(&blocklist_line, &line_size, blocklist_fd) != -1){
+    while (getline(&blocklist_line, &line_size, blocklist_fd) != ERR_FUNCTION){
         parse_line(blocklist_path, line_nb++);
     }
     

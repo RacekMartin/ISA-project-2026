@@ -23,10 +23,18 @@
 
 // ********************** MACROS TO MAKE CODE MORE READABLE ********************** //
 
-// True when message is valid and has matching entry in blockit hash table
+// True when message is valid and has a blocklist entry
 #define message_is_blocked(message) \
     ((message).verdict == VERDICT_FORWARDED && \
     (blocklist_match(&(message).bytes[DNS_HEADER_SIZE], (message).query_info.qlength - DNS_QUESTION_FIXED_SIZE)))
+
+// True when message should be answered locally
+#define answer_locally(message) \
+    ((message).verdict == VERDICT_FORWARDED)
+
+// True when message should be answered locally
+#define send_to_upstream(message) \
+    ((message).verdict == VERDICT_FORWARDED)
 
 // ***************************** FUNCTION PROTOTYPES ***************************** //
 

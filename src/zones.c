@@ -1,8 +1,8 @@
 /**
  * @file zones.c
  * @author xracekm00
- * @brief Implements logic of zone files loading into hash table
- * @version 0.1
+ * @brief Implements loading of zone files into hash table and answering
+ *        queries from the loaded zones
  * @date 2026-11-08
  *
  * @copyright Copyright (c) 2026
@@ -154,21 +154,61 @@ static bool belongs_to_zone(const uint8_t *name, const uint8_t *apex) {
 }
 
 /**
- * @brief Returns bytes, stored within zone file hash table, creates a new entry
- *        when it doesnt yet exist
+ * @brief Finds zonefile htable entry with matching name
+ *
+ * @note The name parameter has to be in lowercase
+ * 
+ * @param name
+ *
+ * @return zone_node_ptr - node if it exists, NULL otherwise
+ */
+static zone_node_ptr zone_lookup(const uint8_t *name) {
+    htab_pair_ptr pair = htab_find_element(g_zone_table, (const char *)name);
+    if (pair == NULL){
+        return NULL;
+    }
+    // zone_node_t is stored in the value
+    return pair->value;
+}
+
+/**
+ * @brief Finds the apex of a zone in which the name belongs to
+ *
+ * @note The name parameter has to be in lowercase
+ * 
+ * @param name
+ *
+ * @return const uint8_t* - apex name, NULL when name doesn't belong to any zone 
+ */
+static const uint8_t *find_zone_apex(const uint8_t *name) {
+    size_t name_offset = 0;
+
+    while (true) {
+        // Chcek if node with such key exists
+        zone_node_ptr node = zone_lookup(&name[name_offset]);
+        if (node != NULL && node->soa_record != NULL){
+            return (&name[name_offset]);
+        }
+        
+        // Check if the name has any labels left
+        if (name[name_offset] == 0){
+            return NULL;
+        }
+        
+        // Skip one label
+        name_offset += name[name_offset] + 1;
+    }
+}
+
+/**
+ * @brief creates a new node and inserts it into zone file htable 
  *
  * @param name
  *
- * @return zone_node_ptr - matching zonefile htable entry
+ * @return zone_node_ptr - pointer to newly created node, NULL if allocation failed
  */
-static zone_node_ptr find_node(const uint8_t *name) {
-    // Search in hash table
-    htab_pair_ptr pair = htab_find_element(g_zone_table, (const char *)name);
-    if (pair != NULL) {
-        return pair->value;
-    }
-
-    // If no results were found, create new enrty
+static zone_node_ptr create_node(const uint8_t *name) {
+    // Create new zone file htable entry
     zone_node_ptr node = calloc(1, sizeof(zone_node_t));
     if (node == NULL) {
         error_exit("Memory allocation failed", EX_INTERNAL);
@@ -193,8 +233,11 @@ static void add_parent_nodes(const uint8_t *owner) {
     // Create nodes for all owner substrings, the owner is already established
     while (strcmp((const char *)&owner[name_start], (const char *)zone_parser.origin)) {
         name_start += owner[name_start] + 1;
-        find_node(&owner[name_start]);
+        if (zone_lookup(&owner[name_start]) == NULL){
+            create_node(&owner[name_start]);
+        }
     }
+
     return;
 }
 
@@ -206,7 +249,10 @@ static void add_parent_nodes(const uint8_t *owner) {
  */
 static void append_record(const uint8_t *owner, zone_rrecord_ptr new_record) {
     // Fetch the node from hash table or create a new one
-    zone_node_ptr node = find_node(owner);
+    zone_node_ptr node = zone_lookup(owner);
+    if (node == NULL){
+        node = create_node(owner);
+    }
 
     // Records with the same type, under one owner, have to share TTL
     zone_rrecord_ptr previous_rr = NULL;
@@ -252,7 +298,10 @@ static void append_record(const uint8_t *owner, zone_rrecord_ptr new_record) {
  */
 static void handle_unsupported_rr(const uint8_t *owner) {
     // Fetch the node from hash table or create a new one
-    zone_node_ptr node = find_node(owner);
+    zone_node_ptr node = zone_lookup(owner);
+    if (node == NULL){
+        node = create_node(owner);
+    }
 
     // Update the record type flag in zone parser
     if (node->has_cname) {
@@ -311,7 +360,8 @@ static void parse_directive(char **line_tokens, int token_count) {
 }
 
 /**
- * @brief
+ * @brief Validates rdata tokens of a supported RR type and stores them
+ *        in wire format into "rrecord" passed as parameter
  *
  * @note Each RR contains different amount of data. For instance:
  *      "@   IN MX 10 mail"
@@ -322,7 +372,7 @@ static void parse_directive(char **line_tokens, int token_count) {
  * @param token_count
  * @param resource_record
  *
- * @return bool -
+ * @return bool - true when rdata is valid, false otherwise
  */
 static bool parse_rdata(uint16_t rr_type, char **rdata_tokens, size_t token_count,
                         zone_rrecord_ptr rrecord) {
@@ -504,7 +554,7 @@ static void parse_record(char **rrecord_tokens, size_t token_count, bool begins_
         return;
     }
 
-    // ********************* Create new record *********************
+    // Create new resource record
     zone_rrecord_ptr new_record = calloc(1, sizeof(zone_rrecord_t));
     if (new_record == NULL) {
         error_exit("Memory allocation failed", EX_INTERNAL);
@@ -539,7 +589,12 @@ static void parse_record(char **rrecord_tokens, size_t token_count, bool begins_
         }
 
         // Chcek if there already is zone file with the same apex in htable
-        zone_node_ptr apex_node = find_node(zone_parser.origin);
+        zone_node_ptr apex_node = zone_lookup(zone_parser.origin);
+        if (apex_node == NULL){
+            apex_node = create_node(zone_parser.origin);
+        }
+        
+
         if (apex_node->soa_record != NULL) {
             free(new_record);
             zone_error("Two zones with the same apex");
@@ -622,7 +677,7 @@ void zonefile_load(const char *zf_path) {
 
     // Read lines until EOF is reached or error occures
     size_t line_size = 0;
-    while (getline(&zone_line, &line_size, zonefile_fd) != -1) {
+    while (getline(&zone_line, &line_size, zonefile_fd) != ERR_FUNCTION) {
         zone_parser.line_number++;
         parse_line();
     }
@@ -647,4 +702,241 @@ void zonefile_load(const char *zf_path) {
     zonefile_fd = NULL;
 
     return;
+}
+
+/**
+ * @brief Writes one RR, int wire format, into the DNS response at position specified by offset
+ *
+ * @note Data to be written: owner, TYPE, CLASS IN, TTL, RDLENGTH, RDATA
+ *       There's always enoguh space for the OPT RR behind the RRs.
+ *       The caller increments ancount and nscount.
+ *       Parameter owner has to be passed in wire format.
+ *
+ * @param response
+ * @param offset
+ * @param owner
+ * @param rr
+ * @param ttl
+ *
+ * @return bool - true when written, false when the RR does not fit
+ */
+static bool write_rr_to_response(uint8_t *response, size_t *offset, const uint8_t *owner,
+    zone_rrecord_ptr rrecord, uint32_t ttl) {
+    // Chcek if theres enough space in response for RR to be written
+    size_t owner_length = strlen((const char *)owner) + 1;
+    if (*offset + owner_length + DNS_RR_FIXED_SIZE + rrecord->rdata_size + DNS_OPT_RR_SIZE > DNS_MESSAGE_SIZE){
+        return false;
+    }
+
+    // owner
+    memcpy(response + *offset, owner, owner_length);
+    *offset += owner_length;
+    // TYPE
+    uint16_t type_value_net = htons(rrecord->type);
+    memcpy(response + *offset, &type_value_net, 2);
+    *offset += 2;
+    // CLASS
+    uint16_t class_value_net = htons(DNS_CLASS_IN);
+    memcpy(response + *offset, &class_value_net, 2);
+    *offset += 2;
+    // TTL
+    uint32_t ttl_value_net = htonl(ttl);
+    memcpy(response + *offset, &ttl_value_net, 4);
+    *offset += 4;
+    // RDLENGTH
+    uint16_t rdata_size_net = htons(rrecord->rdata_size);
+    memcpy(response + *offset, &rdata_size_net, 2);
+    *offset += 2;
+    // RDATA
+    memcpy(response + *offset, rrecord->rdata, rrecord->rdata_size);
+    *offset += rrecord->rdata_size;
+
+    return true;
+}
+
+/**
+ * @brief Writes all RRs with the same type from one owner into responses
+ *        answer section
+ *
+ * @note When type is DNS_TYPE_ANY all RRs from the owner are appended.
+ *       Increments ancount attribute in dns_message header.
+ *       Parameter owner has to be passed in wire format
+ *
+ * @param dns_message
+ * @param response
+ * @param offset
+ * @param owner
+ * @param node
+ *
+ * @return uint16_t - the ammount of RRs written into the DNS response
+ */
+static uint16_t append_records_by_type(dns_message_ptr dns_message, uint8_t *response, size_t *offset,
+    const uint8_t *owner, zone_node_ptr node) {
+    // Auxiliary variable to make core more readable
+    uint16_t qtype = dns_message->query_info.qtype;
+    uint16_t rrecord_counter = 0;
+
+    // Iterate through all record under one node
+    for (zone_rrecord_ptr rrecord = node->records; rrecord != NULL; rrecord = rrecord->next_rr){
+        // Check if the type matches and append the record
+        if (rrecord->type == qtype || qtype == DNS_TYPE_ANY){
+            if (!write_rr_to_response(response, offset, owner, rrecord, node->records->ttl)){
+                // When there's not enough space for all RRs, contiunues
+                break;
+            }
+            rrecord_counter++;
+        }
+    }
+
+    // Increment ancount
+    dns_message->header.ancount += rrecord_counter;
+
+    return rrecord_counter;
+}
+
+/**
+ * @brief Writes the SOA RR name of the zone into responses authority section
+ *
+ * @note TTL is min(SOA TTL, SOA MINIMUM).
+ *       Increments nscount attribute in dns_message header.
+ *       Parameter name has to be passed in wire format
+ *
+ * @param dns_message
+ * @param response
+ * @param offset
+ * @param name
+ */
+static void append_soa_owner(dns_message_ptr dns_message, uint8_t *response, size_t *offset,
+    const uint8_t *name) {
+    // Find the name and node of the apex
+    const uint8_t *apex_name = find_zone_apex(name);
+    if (apex_name == NULL){
+        return;
+    }
+    zone_node_ptr apex_node = zone_lookup(apex_name);
+    uint16_t rdata_size = apex_node->soa_record->rdata_size;
+
+    // TTL is min(SOA TTL, SOA MINIMUM)
+    uint32_t minimum;
+    memcpy(&minimum, &apex_node->soa_record->rdata[rdata_size - 4], 4);
+    minimum = ntohl(minimum);
+
+    uint32_t ttl = (apex_node->soa_record->ttl < minimum) ? apex_node->soa_record->ttl : minimum;
+
+    // Add the SOA RR and increment counter if appended successfully
+    if (write_rr_to_response(response, offset, apex_name, apex_node->soa_record, ttl)){
+        dns_message->header.nscount++;
+    }
+    
+    return;
+}
+
+/**
+ * @brief Attempts to answer DNS query locally based on zone file hash table entries
+ *
+ * @note RRs are written into the response right after the question. "dns_build_message"
+ *       completes the response by adding header and question while RRs remain unchaed
+ * 
+ * @param dns_message
+ * @param response
+ *
+ * @return bool - true when DNS request is answered locally, false otherwise
+ */
+bool zone_resolve(dns_message_ptr dns_message, uint8_t *response) {
+    // Convert the question name to lowercase
+    uint8_t qname_lower[DNS_MAX_NAME_LENGTH];
+    size_t qname_length = dns_message->query_info.qlength - DNS_QUESTION_FIXED_SIZE;
+    for (size_t i = 0; i < qname_length; i++) {
+        qname_lower[i] = (uint8_t)tolower(dns_message->bytes[DNS_HEADER_SIZE + i]);
+    }
+
+    // Chceck if the queried name belongs to any zone
+    if (find_zone_apex(qname_lower) == NULL) {
+        return false;
+    }
+
+    // Set the verdict and rcode of locally answered DNS query
+    dns_message->verdict = VERDICT_LOCAL;
+    dns_message->header.rcode = RCODE_NOERROR;
+
+    // Auxiliary variable to make code more readable
+    uint16_t qtype = dns_message->query_info.qtype;
+    // Set the offset at which responses answer section starts
+    size_t offset = DNS_HEADER_SIZE + dns_message->query_info.qlength;
+
+    /**
+     * @note Sotres current owner name while iterating through CNAME chain.
+     *       At first the name is QNAME, ater the target of the last CNAME rr
+     */
+    const uint8_t *current_owner_name = qname_lower;
+    zone_node_ptr visited_nodes[ZONE_MAX_CNAME_HOPS];
+    size_t cname_count = 0;
+
+    // Iterate through all nodes of CNAME chain
+    while (true) {
+        // The name belongs to a zone, check if it exists - NXDOMAIN, SOA in authority
+        zone_node_ptr current_node = zone_lookup(current_owner_name);
+        if (current_node == NULL) {
+            dns_message->header.rcode = RCODE_NXDOMAIN;
+            append_soa_owner(dns_message, response, &offset, current_owner_name);
+            break;
+        }
+
+        /**
+         * @note Check if the end of chain was reached or type CNAME / ANY was asked directly.
+         *       Append all records of qtype belonging to the targeted name
+         */
+        if (!current_node->has_cname || qtype == DNS_TYPE_CNAME || qtype == DNS_TYPE_ANY) {
+            if (append_records_by_type(dns_message, response, &offset, current_owner_name, current_node) == 0) {
+                // The owner exists but doesnt have a RR of such type - NODATA (NOERROR, empty answer, SOA)
+                append_soa_owner(dns_message, response, &offset, current_owner_name);
+            }
+            break;
+        }
+
+        // Chcek if CNAME hop limit has been reached - NOERROR, no SOA
+        if (cname_count == ZONE_MAX_CNAME_HOPS) {
+            break;
+        }
+
+        // Contuinuosly creates a chain of followed CNAMES within answer section
+        zone_rrecord_ptr cname_record = current_node->records;
+        if (!write_rr_to_response(response, &offset, current_owner_name, cname_record, cname_record->ttl)) {
+            break;
+        }
+        // Update ancount in dns_message header and update history of visited RR nodes
+        dns_message->header.ancount++;
+        visited_nodes[cname_count++] = current_node;
+
+        /**
+         * @note Check if the CNAME target can be found in local zones - NOERROR, no SOA.
+         *       The client will obtain CNAME RR and will have to ask DNS server one more time.
+         *       DNS server will forward the question to the upstream
+         */      
+        if (find_zone_apex(cname_record->rdata) == NULL) {
+            break;
+        }
+
+        // Check if the CNAME target has already been visisted - loop detected, every CNAME is returned once
+        zone_node_ptr target_node = zone_lookup(cname_record->rdata);
+        bool loop_detected = false;
+        for (size_t i = 0; i < cname_count; i++) {
+            // Chcek if theres an infinite loop between CNAME rrs
+            if (visited_nodes[i] == target_node) {
+                loop_detected = true;
+            }
+        }
+        // The assignment specifies that each CNAME should be present in answer only once
+        if (loop_detected){
+            break;
+        }
+
+        // Update the current owner so the CNAME chain can be followed in next iteration
+        current_owner_name = cname_record->rdata;
+    }
+
+    // Update the "records_length" attribute so "dns_build_response" skips them successfully
+    dns_message->records_length = offset - (DNS_HEADER_SIZE + dns_message->query_info.qlength);
+
+    return true;
 }
