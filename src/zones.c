@@ -780,7 +780,7 @@ static uint16_t append_records_by_type(dns_message_ptr dns_message, uint8_t *res
     for (zone_rrecord_ptr rrecord = node->records; rrecord != NULL; rrecord = rrecord->next_rr){
         // Check if the type matches and append the record
         if (rrecord->type == qtype || qtype == DNS_TYPE_ANY){
-            if (!write_rr_to_response(response, offset, owner, rrecord, node->records->ttl)){
+            if (!write_rr_to_response(response, offset, owner, rrecord, rrecord->ttl)){
                 // When there's not enough space for all RRs, contiunues
                 break;
             }
