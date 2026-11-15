@@ -131,7 +131,9 @@ void dns_check_message(dns_message_ptr dns_message, size_t length);
 
 size_t dns_build_response(dns_message_ptr dns_message, uint8_t *response);
 
-void dns_write_id(uint8_t *message, uint16_t id);
+void dns_write_two_bytes(uint8_t *out, size_t offset, uint16_t value);
+
+uint16_t dns_read_two_bytes(const uint8_t *buffer, size_t offset);
 
 bool dns_check_upstream_response(dns_message_ptr query, const uint8_t *response, size_t response_len);
 

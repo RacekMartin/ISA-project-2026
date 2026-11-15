@@ -60,15 +60,15 @@ typedef struct {
 /**
  * @brief Data type storing information abbout one received DNS message until
  *        response is sent. The response is built in its "response_buffer", which is
- *        universal for TCP and UDP -  the first two bytes of are reserved for TCP length prefix
+ *        universal for TCP and UDP - the first two bytes are reserved for TCP length prefix
  */
 typedef struct {
     dns_message_t dns_message;
     size_t message_length;
     transport_protocol_t protocol;
 
-    int udp_socket_fd;
-    tcp_connection_ptr connection;
+    int udp_socket_fd; // used by UDP only
+    tcp_connection_ptr connection; // used by TCP only
     struct sockaddr_storage client_address;
     socklen_t client_address_size;
 

@@ -69,12 +69,16 @@ static void tcp_send_response(query_context_ptr ctx);
  *
  * @return int - Scocket file descriptor
  */
-static int socket_open(int family, int pdu_type, const void *addr, uint16_t port) {
+static int socket_open(int family, int pdu_type, const void *addr, long port) {
     // Create new socket
     int socket_fd = socket(family, pdu_type, 0);
     if (socket_fd == INVALID_DESCRIPTOR) {
         error_exit("Error occured while creating socket", EX_UNAVAILABLE);
     }
+
+    // Register the socket
+    socket_types[socket_fd_count] = pdu_type;
+    socket_descriptors[socket_fd_count++] = socket_fd;
 
     /**
      * @note If the socket belongs to TCP connection, allow reusing the local add and port.
@@ -174,8 +178,6 @@ static long elapsed_ms(const struct timespec *since) {
 /**
  * @brief Forwards the query to the upstream and creates DNS response
  *
- * @note dns_message has to be checked for blocklist record beforehand
- *
  * @param dns_message
  * @param message_length
  * @param response
@@ -184,7 +186,7 @@ static long elapsed_ms(const struct timespec *since) {
  */
 static size_t forward_query(dns_message_ptr dns_message, size_t message_length, uint8_t *response) {
     // When forwarding to upstream, set ID bits in header to 0
-    dns_write_id(dns_message->bytes, 0);
+    dns_write_two_bytes(dns_message->bytes, 0, 0);
 
     // Send query to upstream and validate the response
     size_t response_len = 0;
@@ -194,7 +196,7 @@ static size_t forward_query(dns_message_ptr dns_message, size_t message_length, 
     // When everything went successfully send answer to the client
     if (success) {
         // Set ID bits in header to previous value
-        dns_write_id(response, dns_message->header.id);
+        dns_write_two_bytes(response, 0, dns_message->header.id);
 
         // Set the DNS rcode value (the lower 4 bits)
         dns_message->header.rcode = response[3] & DNS_RCODE_MASK;
@@ -270,21 +272,21 @@ static void deliver_dns_response(query_context_ptr ctx) {
 
     // Send reponse over the correct transport protocol
     switch (ctx->protocol) {
-    case TRANSPORT_UDP:
-        // DNS response sent from the same socket that received the query
-        if (sendto(ctx->udp_socket_fd, ctx_response(ctx), ctx->response_length, 0,
-                   (struct sockaddr *)&ctx->client_address,
-                   ctx->client_address_size) == ERR_FUNCTION) {
-            fprintf(stderr, "Sending DNS response back failed : %s\n", strerror(errno));
-        }
-        break;
-    case TRANSPORT_TCP:
-        // Makes sure that two bytes of length preffix are inserted and that
-        // response is sent from the same socket that received the query
-        tcp_send_response(ctx);
-        break;
-    default:
-        break;
+        case TRANSPORT_UDP:
+            // DNS response sent from the same socket that received the query
+            if (sendto(ctx->udp_socket_fd, ctx_response(ctx), ctx->response_length, 0,
+                    (struct sockaddr *)&ctx->client_address,
+                    ctx->client_address_size) == ERR_FUNCTION) {
+                fprintf(stderr, "Sending DNS response back failed : %s\n", strerror(errno));
+            }
+            break;
+        case TRANSPORT_TCP:
+            // Makes sure that two bytes of length preffix are inserted and that
+            // response is sent from the same socket that received the query
+            tcp_send_response(ctx);
+            break;
+        default:
+            break;
     }
 
     // Log the message and free the context
@@ -312,8 +314,7 @@ static void process_query(query_context_ptr ctx) {
     /**
      * @note Every massage will be passsed to the delived_dns_response() function,
      *       which takes care of queries suitably - dropes invalid messages, if necessary builds
-     *       proxys repsponse and sends answers back to the client.
-     *       The message handling priority is: local -> blocked -> forwarded
+     *       proxys repsponse and sends answers back to the client
      */
     if (ctx->dns_message.verdict == VERDICT_FORWARDED &&
         !zone_resolve(&ctx->dns_message, ctx_response(ctx))) {
@@ -324,8 +325,7 @@ static void process_query(query_context_ptr ctx) {
         }
         // Neither local nor blocked - pass it to the upstream
         else {
-            ctx->response_length =
-                forward_query(&ctx->dns_message, ctx->message_length, ctx_response(ctx));
+            ctx->response_length = forward_query(&ctx->dns_message, ctx->message_length, ctx_response(ctx));
         }
     }
 
@@ -384,8 +384,7 @@ static void tcp_send_response(query_context_ptr ctx){
     }
     
     // Insert the length prefix in network byte order
-    uint16_t response_length_net = htons((uint16_t)ctx->response_length);
-    memcpy(ctx->response_buffer, &response_length_net, TCP_LENGTH_PREFIX_SIZE);
+    dns_write_two_bytes(ctx->response_buffer, 0, (uint16_t)ctx->response_length);
 
     size_t total_length = TCP_LENGTH_PREFIX_SIZE + ctx->response_length;
     size_t sent_length = 0;
@@ -509,42 +508,41 @@ static void tcp_connection_close(int slot){
 /**
  * @brief Takes TCP messages from connection's buffer and passes it to process_query()
  * 
- * @note After message is dropped, the rest of the buffer is not processed
+ * @note After message is dropped, the rest of the buffer is ignored
  * 
  * @param connection 
  */
 static void tcp_process_message(tcp_connection_ptr connection){
-    // Process complete frames until the buffer holds less than a frame or a dropped message closed it
-
     /**
      * @note DNS message can be sent over multiple segments. One recv() can return
      *       part of a message / several messages. Therefore the whole messages are
-     *       taken from buffer one by one until whle message can't be rad or a dropped
-     *       message closes the connection
+     *       taken from buffer one by one until another whole message can't be read or
+     *       a dropped message closes the connection
      */
     while (!connection->should_close && connection->buffered_length >= TCP_LENGTH_PREFIX_SIZE){
         // Reasemble the message length prefix
-        size_t message_length = (size_t)((connection->buffer[0] << 8) | (connection->buffer[1]));
-        size_t segment_length = TCP_LENGTH_PREFIX_SIZE + message_length;
+        size_t message_length = (size_t)dns_read_two_bytes(connection->buffer, 0);
+        size_t total_lengtth = TCP_LENGTH_PREFIX_SIZE + message_length;
         
         // Incomplete frame has to wait for more data to arrive
-        if (connection->buffered_length < segment_length){
+        if (connection->buffered_length < total_lengtth){
             break;
         }
         
         // Create new query kontext
         query_context_ptr ctx = query_context_ctor(TRANSPORT_TCP);
         memcpy(ctx->dns_message.bytes, &connection->buffer[TCP_LENGTH_PREFIX_SIZE], message_length);
+        
         // Set the attirbutes
         ctx->message_length = message_length;
         ctx->connection = connection;
-        // Copy the client address and client address size into the context
+        // Store the client address and its size into the DNS query cotnext
         memcpy(&ctx->client_address, &connection->client_address, connection->client_address_size);
         ctx->client_address_size = connection->client_address_size;
 
-        // Delete the segment from buffer and move the rest to the beginning
-        memmove(connection->buffer, &connection->buffer[segment_length], connection->buffered_length - segment_length);
-        connection->buffered_length -= segment_length;
+        // Delete the message from buffer and move the rest to the beginning
+        memmove(connection->buffer, &connection->buffer[total_lengtth], connection->buffered_length - total_lengtth);
+        connection->buffered_length -= total_lengtth;
 
         // Validate and answer the query
         process_query(ctx);
@@ -555,7 +553,7 @@ static void tcp_process_message(tcp_connection_ptr connection){
 
 
 /**
- * @brief Fatches data stored in kernels TCP buffer and processes the whole segments
+ * @brief Fetches data stored in kernels TCP buffer and processes the whole segments
  * 
  * @param connection 
  */
@@ -584,6 +582,7 @@ static void tcp_receive(tcp_connection_ptr connection) {
     // The data has been fetched successfully, update attributes
     connection->buffered_length += (size_t)received_bytes;
     clock_gettime(CLOCK_MONOTONIC, &connection->last_activity);
+
     // Process received frames
     tcp_process_message(connection);
 
@@ -630,21 +629,6 @@ static tcp_connection_ptr tcp_find_connection(int socket_fd) {
 /****************************** PROXY SERVER ******************************/
 
 /**
- * @brief Opens and binds socket UDP socket or TCP listening socket and stores the
- *        descriptor and type in global arrays
- *
- * @param family
- * @param pdu_type
- * @param addr
- */
-static void socket_register(int family, int pdu_type, const void *addr) {
-    socket_types[socket_fd_count] = pdu_type;
-    socket_descriptors[socket_fd_count++] = socket_open(family, pdu_type, addr, (uint16_t)g_args->port);
-
-    return;
-}
-
-/**
  * @brief Fills the poll array with UDP sockets and TCP listening sockets first, then with
  *        every open TCP connection
  *
@@ -653,15 +637,15 @@ static void socket_register(int family, int pdu_type, const void *addr) {
  *
  * @return nfds_t - number of socket fds passed to the poll
  */
-static nfds_t build_poll_array(struct pollfd *file_descriptors) {
+static nfds_t build_poll_array(struct pollfd *poll_fds_array) {
     // nfds_t is plarform universal numeric data type of max "long" size
     nfds_t count = 0;
 
     // Fill the array with UDP socket and TCP listening socket fds
     for (int i = 0; i < socket_fd_count; i++) {
-        file_descriptors[count].fd = socket_descriptors[i];
-        file_descriptors[count].events = POLLIN;
-        file_descriptors[count++].revents = 0;
+        poll_fds_array[count].fd = socket_descriptors[i];
+        poll_fds_array[count].events = POLLIN;
+        poll_fds_array[count++].revents = 0;
     }
 
     // Fill the array with every openned TCP connection
@@ -669,9 +653,9 @@ static nfds_t build_poll_array(struct pollfd *file_descriptors) {
         if (tcp_connections[slot] == NULL) {
             continue;
         }
-        file_descriptors[count].fd = tcp_connections[slot]->socket_fd;
-        file_descriptors[count].events = POLLIN;
-        file_descriptors[count++].revents = 0;
+        poll_fds_array[count].fd = tcp_connections[slot]->socket_fd;
+        poll_fds_array[count].events = POLLIN;
+        poll_fds_array[count++].revents = 0;
     }
 
     return count;
@@ -691,24 +675,24 @@ void proxy_server_init() {
     // Otherwise handle both familis for both transport protocols
     switch (g_args->address_family) {
     case AF_INET:
-        socket_register(AF_INET, SOCK_DGRAM, &g_args->address_binary);
-        socket_register(AF_INET, SOCK_STREAM, &g_args->address_binary);
+        socket_open(AF_INET, SOCK_DGRAM, &g_args->address_binary, g_args->port);
+        socket_open(AF_INET, SOCK_STREAM, &g_args->address_binary, g_args->port);
 
         fprintf(stderr, "listening on %s:%ld\n", g_args->address, g_args->port);
         fprintf(stderr, "listening on %s:%ld\n", g_args->address, g_args->port);
         break;
     case AF_INET6:
-        socket_register(AF_INET6, SOCK_DGRAM, &g_args->address_binary);
-        socket_register(AF_INET6, SOCK_STREAM, &g_args->address_binary);
+        socket_open(AF_INET6, SOCK_DGRAM, &g_args->address_binary, g_args->port);
+        socket_open(AF_INET6, SOCK_STREAM, &g_args->address_binary, g_args->port);
 
         fprintf(stderr, "listening on [%s]:%ld\n", g_args->address, g_args->port);
         fprintf(stderr, "listening on [%s]:%ld\n", g_args->address, g_args->port);
         break;
     case AF_UNSPEC:
-        socket_register(AF_INET, SOCK_DGRAM, &local_address);
-        socket_register(AF_INET, SOCK_STREAM, &local_address);
-        socket_register(AF_INET6, SOCK_DGRAM, &in6addr_any);
-        socket_register(AF_INET6, SOCK_STREAM, &in6addr_any);
+        socket_open(AF_INET, SOCK_DGRAM, &local_address, g_args->port);
+        socket_open(AF_INET, SOCK_STREAM, &local_address, g_args->port);
+        socket_open(AF_INET6, SOCK_DGRAM, &in6addr_any, g_args->port);
+        socket_open(AF_INET6, SOCK_STREAM, &in6addr_any, g_args->port);
 
         fprintf(stderr, "listening on 0.0.0.0:%ld\n", g_args->port);
         fprintf(stderr, "listening on 0.0.0.0:%ld\n", g_args->port);
@@ -731,12 +715,16 @@ void proxy_server_init() {
  */
 void proxy_server_run() {
     // Poll requires an array of struct pollfd
-    struct pollfd file_descriptors[POLL_ARRAY_SIZE];
+    struct pollfd poll_fds_array[POLL_ARRAY_SIZE];
 
     // The proxy server's main loop
     while (!stop_signal) {
-        nfds_t fd_count = build_poll_array(file_descriptors);
-        int ready_socket_count = poll(file_descriptors, fd_count, POLL_TIMEOUT_MS);
+        /**
+         * @note poll() is stateless, therefore requires fresh array with each
+         *       new invoacation
+         */
+        nfds_t fd_count = build_poll_array(poll_fds_array);
+        int ready_socket_count = poll(poll_fds_array, fd_count, POLL_TIMEOUT_MS);
 
         // Check if signal was sent or if an error occured
         if (ready_socket_count == ERR_FUNCTION) {
@@ -750,26 +738,23 @@ void proxy_server_run() {
 
         // Iterate through all sockets and check which one has progressed
         for (nfds_t i = 0; i < fd_count; i++) {
-            short revents = file_descriptors[i].revents;
-
             // UDP sockets or TCP listening socket
             if (i < (nfds_t)socket_fd_count) {
                 // Check revents has been modified
-                if (!(revents & POLLIN)) {
+                if (!(poll_fds_array[i].revents & POLLIN)) {
                     continue;
                 }
 
                 // Differentiate between TCP and UDP scokets
                 if (socket_types[i] == SOCK_DGRAM) {
-                    udp_receive(file_descriptors[i].fd);
+                    udp_receive(poll_fds_array[i].fd);
                 } else {
-                    tcp_accept(file_descriptors[i].fd);
+                    tcp_accept(poll_fds_array[i].fd);
                 }
             }
             // TCP connection scokets
-            else if (revents & (POLLIN | POLLHUP | POLLERR)) {
-                tcp_connection_ptr connection = tcp_find_connection(file_descriptors[i].fd);
-                tcp_receive(connection);
+            else if (poll_fds_array[i].revents & (POLLIN | POLLHUP | POLLERR)) {
+                tcp_receive(tcp_find_connection(poll_fds_array[i].fd));
             }
         }
 
