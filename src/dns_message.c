@@ -62,7 +62,7 @@ static const dns_type_entry_t dns_types[] = {
  * @param value
  * 
  */
-static void write_2B(uint8_t *out, size_t offset, uint16_t value){
+void dns_write_two_bytes(uint8_t *out, size_t offset, uint16_t value){
     out[offset] = (uint8_t)(value >> 8);
     out[offset + 1] = (uint8_t)(value & 0xFF);
 }
@@ -76,13 +76,13 @@ static void write_2B(uint8_t *out, size_t offset, uint16_t value){
  * 
  * @return uint16_t - Number in host byte order format
  */
-static uint16_t read_2B(const uint8_t *buffer, size_t offset){
+uint16_t dns_read_two_bytes(const uint8_t *buffer, size_t offset){
     return (uint16_t)(buffer[offset] << 8 | buffer[offset+1]);
 }
 
 /**
  * @brief Parses the DNS question which starts right after the header. Stores QTYPE, 
- *        QCLASS and question length into query_infor structure passed as parameter
+ *        QCLASS and question length into query_info structure passed as parameter
  * 
  * @note The question name is in wire format
  * 
@@ -140,9 +140,9 @@ static bool parse_question(const uint8_t *dns_message, size_t msg_length, query_
     }
 
     // Fill the query_info structure
-    query_info->qtype = read_2B(dns_message, offset);
+    query_info->qtype = dns_read_two_bytes(dns_message, offset);
     offset += 2;
-    query_info->qclass = read_2B(dns_message, offset);
+    query_info->qclass = dns_read_two_bytes(dns_message, offset);
     offset += 2;
     query_info->qlength = (uint16_t)(offset - DNS_HEADER_SIZE);
 
@@ -234,9 +234,9 @@ static bool handle_rrs(const uint8_t *dns_message, size_t msg_length, query_info
     uint16_t payload_size = 0;
 
     // Read ANCOUNT, NSCOUNT, ARCOUNT from the DNS message header
-    size_t ancount = read_2B(dns_message, 6);
-    size_t nscount = read_2B(dns_message, 8);
-    size_t arcount = read_2B(dns_message, 10);
+    size_t ancount = dns_read_two_bytes(dns_message, 6);
+    size_t nscount = dns_read_two_bytes(dns_message, 8);
+    size_t arcount = dns_read_two_bytes(dns_message, 10);
     size_t total_rr_count = ancount + nscount + arcount;
 
     // Take care of all resource records
@@ -256,9 +256,9 @@ static bool handle_rrs(const uint8_t *dns_message, size_t msg_length, query_info
         }
 
         // Read the TYPE, CLASS, RDLENGTH
-        type = read_2B(dns_message, offset);
-        class = read_2B(dns_message, offset + 2);
-        rdlength = read_2B(dns_message, offset + 8);
+        type = dns_read_two_bytes(dns_message, offset);
+        class = dns_read_two_bytes(dns_message, offset + 2);
+        rdlength = dns_read_two_bytes(dns_message, offset + 8);
         // Advance the offset - skip TYPE, CLASS, TTL(4B) and RDLENGTH
         offset += DNS_RR_FIXED_SIZE;
 
@@ -312,7 +312,7 @@ void dns_check_message(dns_message_ptr dns_message, size_t msg_length){
     }
 
     // Received DNS message has to be a question
-    uint16_t flags = read_2B(dns_message->bytes, 2);
+    uint16_t flags = dns_read_two_bytes(dns_message->bytes, 2);
     uint8_t qr = (flags >> 15 & 0x1);
     if (qr == RESPONSE){
         dns_message->verdict = VERDICT_DROPPED;
@@ -320,7 +320,7 @@ void dns_check_message(dns_message_ptr dns_message, size_t msg_length){
     }
     
     // Fill the DNS message header
-    dns_message->header.id = read_2B(dns_message->bytes, 0);
+    dns_message->header.id = dns_read_two_bytes(dns_message->bytes, 0);
     dns_message->header.opcode = (flags >> 11 & 0xF);
     dns_message->header.rd = (flags >> 8 & 0x1);
     dns_message->header.cd = (flags >> 4 & 0x1);
@@ -333,7 +333,7 @@ void dns_check_message(dns_message_ptr dns_message, size_t msg_length){
     }
 
     // Only one question per DNS message is supported
-    uint16_t qdcount = read_2B(dns_message->bytes, 4);
+    uint16_t qdcount = dns_read_two_bytes(dns_message->bytes, 4);
     if (qdcount != 1){
         dns_message->verdict = VERDICT_INVALID;
         dns_message->header.rcode = RCODE_FORMERR;
@@ -387,24 +387,24 @@ void dns_check_message(dns_message_ptr dns_message, size_t msg_length){
  */
 size_t dns_build_response(dns_message_ptr dns_message, uint8_t *response){
     // Copy ID form the query
-    write_2B(response, 0, dns_message->header.id);
+    dns_write_two_bytes(response, 0, dns_message->header.id);
 
     // Set the QR = 1, opcode/RD/CD, RA = 1 and RCODE = result
     uint16_t flags = 0;
     flags = (1 << 15) | (dns_message->header.opcode << 11) | (dns_message->header.rd << 8) |
             (1 << 7) | (dns_message->header.cd << 4) | dns_message->header.rcode;
-    // If the verdic is VERDCIT_LOCAL set AA flag to one as well
+    // If the verdic is VERDCIT_LOCAL set AA = 1 as well
     if (dns_message->verdict == VERDICT_LOCAL){
         flags |= (1 << 10);
     }
     // Write the flags into the response
-    write_2B(response, 2, flags);
+    dns_write_two_bytes(response, 2, flags);
 
     // QDCOUNT, ANCOUNT, NSCOUNT, ARCOUNT
-    write_2B(response, 4, (dns_message->query_info.qlength > 0) ? 1 : 0);
-    write_2B(response, 6, dns_message->header.ancount);
-    write_2B(response, 8, dns_message->header.nscount);
-    write_2B(response, 10, (dns_message->query_info.has_opt) ? 1 : 0);
+    dns_write_two_bytes(response, 4, (dns_message->query_info.qlength > 0) ? 1 : 0);
+    dns_write_two_bytes(response, 6, dns_message->header.ancount);
+    dns_write_two_bytes(response, 8, dns_message->header.nscount);
+    dns_write_two_bytes(response, 10, (dns_message->query_info.has_opt) ? 1 : 0);
 
     // Copy the question if parsed successfully
     size_t offset = DNS_HEADER_SIZE;
@@ -419,29 +419,16 @@ size_t dns_build_response(dns_message_ptr dns_message, uint8_t *response){
     // Set the bare OPT record if  OPT was present in additional question section
     if (dns_message->query_info.has_opt){
         response[offset] = 0;
-        write_2B(response, offset + 1, DNS_TYPE_OPT);
-        write_2B(response, offset + 3, DNS_OPT_MAX_SIZE);
-        write_2B(response, offset + 5, 0);
-        write_2B(response, offset + 7, 0);
-        write_2B(response, offset + 9, 0);
+        dns_write_two_bytes(response, offset + 1, DNS_TYPE_OPT);
+        dns_write_two_bytes(response, offset + 3, DNS_OPT_MAX_SIZE);
+        dns_write_two_bytes(response, offset + 5, 0);
+        dns_write_two_bytes(response, offset + 7, 0);
+        dns_write_two_bytes(response, offset + 9, 0);
         offset += DNS_OPT_RR_SIZE;
     }
     
-    // When everything went successfully, return the response entries_count
+    // Return response length in bytes
     return offset;
-}
-
-/**
- * @brief Writes the message ID into the first two bytes of the message
- * 
- * @note Used during DoH forwarding. At first, sets ID to 0 before forwarding.
- *       Than sets the ID back to the previous value before DNS response to the client.
- * 
- * @param message 
- * @param id 
- */
-void dns_write_id(uint8_t *message, uint16_t id){
-    write_2B(message, 0, id);
 }
 
 /**
@@ -462,8 +449,8 @@ bool dns_check_upstream_response(dns_message_ptr query, const uint8_t *response,
     }
     
     // Check if the QR == 1, OPCODE == 0 and the response holds one question only
-    uint16_t flags = read_2B(response, 2);
-    uint16_t qdcount = read_2B(response, 4);
+    uint16_t flags = dns_read_two_bytes(response, 2);
+    uint16_t qdcount = dns_read_two_bytes(response, 4);
 
     uint8_t qr = (flags >> 15 & 0x1);
     uint8_t opcode = (flags >> 11 & 0xF);

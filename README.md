@@ -11,6 +11,8 @@ isa-env
 echo $IN_NIX_SHELL
 ```
 
+I used `man accept` to figure out the meaning of errno values
+
 Links:
 https://pubs.opengroup.org/onlinepubs/009619199/inet_pton.htm
 https://pubs.opengroup.org/onlinepubs/9699919799/basedefs/netinet_in.h.html
@@ -38,3 +40,4 @@ https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Messages
 https://curl.se/libcurl/c/libcurl.html
 https://curl.se/libcurl/c/CURLOPT_WRITEFUNCTION.html
 https://man7.org/linux/man-pages/man3/getline.3.html
+https://stackoverflow.com/questions/71959270/why-does-nfdt-t-type-exist-in-c-poll
