@@ -41,3 +41,10 @@ https://curl.se/libcurl/c/libcurl.html
 https://curl.se/libcurl/c/CURLOPT_WRITEFUNCTION.html
 https://man7.org/linux/man-pages/man3/getline.3.html
 https://stackoverflow.com/questions/71959270/why-does-nfdt-t-type-exist-in-c-poll
+https://man7.org/linux/man-pages/man2/poll.2.html
+https://man7.org/linux/man-pages/man7/epoll.7.html
+
+https://curl.se/libcurl/c/libcurl-multi.html
+https://curl.se/libcurl/c/curl_multi_info_read.html
+
+

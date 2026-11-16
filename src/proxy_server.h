@@ -55,6 +55,9 @@ typedef struct {
 
     struct timespec last_activity;
     bool should_close;
+
+    // how many queries of this connection are waiting for the upstream
+    size_t pending_queries;
 } *tcp_connection_ptr, tcp_connection_t;
 
 /**
@@ -65,12 +68,13 @@ typedef struct {
 typedef struct {
     dns_message_t dns_message;
     size_t message_length;
+
     transport_protocol_t protocol;
+    struct sockaddr_storage client_address;
+    socklen_t client_address_size;
 
     int udp_socket_fd; // used by UDP only
     tcp_connection_ptr connection; // used by TCP only
-    struct sockaddr_storage client_address;
-    socklen_t client_address_size;
 
     // DNS response buffer starts at "&response_buffer[TCP_LENGTH_PREFIX_SIZE]"
     uint8_t response_buffer[TCP_LENGTH_PREFIX_SIZE + DNS_MESSAGE_SIZE];
@@ -84,13 +88,14 @@ typedef struct {
 #define ctx_response(ctx) (&(ctx)->response_buffer[TCP_LENGTH_PREFIX_SIZE])
 
 // True when message is valid and has a blocklist entry
-#define message_is_blocked(message)                                                                \
-    ((message).verdict == VERDICT_FORWARDED &&                                                     \
-     (blocklist_match(&(message).bytes[DNS_HEADER_SIZE],                                           \
+#define message_is_blocked(message) \
+    ((message).verdict == VERDICT_FORWARDED && \
+     (blocklist_match(&(message).bytes[DNS_HEADER_SIZE], \
                       (message).query_info.qlength - DNS_QUESTION_FIXED_SIZE)))
 
 // True when message should be answered locally
-#define send_to_upstream(message) ((message).verdict == VERDICT_FORWARDED)
+#define send_to_upstream(message) \
+    ((message).verdict == VERDICT_FORWARDED)
 
 // ***************************** FUNCTION PROTOTYPES ***************************** //
 
