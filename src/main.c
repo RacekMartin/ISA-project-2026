@@ -78,6 +78,12 @@ int main(int argc, char const *argv[]) {
 
     // Initialize DoH forwarding before proxy
     doh_init();
+
+    // Chcek for signal during zone files and blocklist loading
+    if (stop_signal){
+        error_exit("Interrupt received during blocklist/zonefile loading", EX_INTERNAL);
+    }
+
     // Initialize proxy server
     proxy_server_init();
     // Run proxy server
