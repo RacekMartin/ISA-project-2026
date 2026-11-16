@@ -1,5 +1,5 @@
 /**
- * @file arg_parse.h
+ * @file arg_parser.h
  * @author xracekm00
  * @brief Header file for argument parser module.
  * @version 0.1

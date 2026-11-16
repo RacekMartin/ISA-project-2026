@@ -56,7 +56,9 @@ static void tcp_send_response(query_context_ptr ctx);
 /****************************** SOCKETS ******************************/
 
 /**
- * @brief Creates and binds scoket to the given local address and port
+ * @brief Creates and binds scoket to the given local address and port,
+ *        stores the file descriptor and its type into global arrays:
+ *        socket_descriptors, socket_types
  *
  * @note TCP socket is set to listening mode.
  *
@@ -64,14 +66,13 @@ static void tcp_send_response(query_context_ptr ctx);
  * @param pdu_type
  * @param addr
  * @param port
- *
- * @return int - Scocket file descriptor
  */
-static int socket_open(int family, int pdu_type, const void *addr, long port) {
+static void socket_open(int family, int pdu_type, const void *addr, long port) {
     // Create new socket
     int socket_fd = socket(family, pdu_type, 0);
     if (socket_fd == INVALID_DESCRIPTOR) {
-        error_exit("Error occured while creating socket", EX_UNAVAILABLE);
+        error_exit("Error occured while creating socket: %s", EX_UNAVAILABLE,
+                    strerror(errno));
     }
 
     // Register the socket
@@ -100,7 +101,8 @@ static int socket_open(int family, int pdu_type, const void *addr, long port) {
         int only_ipv6 = 1;
         if (setsockopt(socket_fd, IPPROTO_IPV6, IPV6_V6ONLY, &only_ipv6, sizeof(int)) ==
             ERR_FUNCTION) {
-            error_exit("Error occured while setting socket options", EX_INTERNAL);
+            error_exit("Error occured while setting socket options: %s", EX_INTERNAL,
+                        strerror(errno));
         }
     }
 
@@ -110,7 +112,7 @@ static int socket_open(int family, int pdu_type, const void *addr, long port) {
         memset(&local_address, 0, sizeof(local_address));
 
         local_address.sin_family = family;
-        local_address.sin_port = htons(port);
+        local_address.sin_port = htons((uint16_t)port);
         memcpy(&local_address.sin_addr, addr, IPV4_ADDRESS_BYTES);
 
         if (bind(socket_fd, (struct sockaddr *)&local_address, sizeof(local_address)) != 0) {
@@ -121,7 +123,7 @@ static int socket_open(int family, int pdu_type, const void *addr, long port) {
         memset(&local_address, 0, sizeof(local_address));
 
         local_address.sin6_family = family;
-        local_address.sin6_port = htons(port);
+        local_address.sin6_port = htons((uint16_t)port);
         memcpy(&local_address.sin6_addr, addr, IPV6_ADDRESS_BYTES);
 
         if (bind(socket_fd, (struct sockaddr *)&local_address, sizeof(local_address)) != 0) {
@@ -131,12 +133,12 @@ static int socket_open(int family, int pdu_type, const void *addr, long port) {
 
     // After binding, the UDP socket starts receiving datagrams
     if (pdu_type == SOCK_DGRAM) {
-        return socket_fd;
+        return;
     }
 
     /**
-     * @note After binding the socket, TCP needs to change the sockets tate from passive to
-     * listening. Listening sockets start filling the syn_que and accept_que with (hald)opened TCP
+     * @note After binding the socket, TCP needs to change the socket's state from passive to
+     * listening. Listening sockets start filling the syn_que and accept_que with (half)opened TCP
      * connections
      */
     if (listen(socket_fd, TCP_LISTEN_BACKLOG) == ERR_FUNCTION) {
@@ -153,8 +155,8 @@ static int socket_open(int family, int pdu_type, const void *addr, long port) {
         error_exit("Unable to set socket to non-blocking mode: %s", EX_INTERNAL, strerror(errno));
     }
 
-    // Now the TCP socket file descriptor can be returned
-    return socket_fd;
+    // Now TCP listening socket is ready as well
+    return;
 }
 
 /**
@@ -213,7 +215,7 @@ static void query_context_dtor(query_context_ptr ctx) {
 
 /**
  * @brief Builds proxys own response, sends it back to the client via correct
- *        transport protocol, logs to the stderr and frees the query context
+ *        transport protocol, logs to the stdout and frees the query context
  *
  * @note Makes sure that every message is logged exactely once
  *
@@ -411,7 +413,7 @@ static void tcp_send_response(query_context_ptr ctx) {
     size_t sent_length = 0;
 
     /**
-     * @brief DNS message can be devided into multiple segments, therefore send()
+     * @note DNS message can be devided into multiple segments, therefore send()
      *        has to be called in a loop until the whole message has been sent
      */
     while (sent_length < total_length) {
@@ -446,13 +448,6 @@ static void tcp_send_response(query_context_ptr ctx) {
  * @param listen_fd
  */
 static void tcp_accept(int listen_fd) {
-    /*
-    // Chcek if another TCP connection can be established
-    if (connection_count >= MAX_TCP_CONNECTIONS){
-        return;
-    }
-    */
-
     // Take one established connection from accept que
     struct sockaddr_storage client_address;
     socklen_t client_address_size = sizeof(client_address);
@@ -466,7 +461,7 @@ static void tcp_accept(int listen_fd) {
             return;
         }
         // The other causes are considered an error and should be logged
-        fprintf(stderr, "accept() failed to create new TCP socket");
+        fprintf(stderr, "accept() failed: %s\n", strerror(errno));
         return;
     }
 
@@ -510,6 +505,8 @@ static void tcp_accept(int listen_fd) {
  * @brief Closes the TCP connection, frees the resources and releases the slot
  *        in global connactions array
  *
+ * @note Used by tcp_sweep_connections() and proxy_server_cleanup() only
+ * 
  * @param slot
  */
 static void tcp_connection_close(int slot) {
@@ -542,10 +539,10 @@ static void tcp_process_message(tcp_connection_ptr connection) {
     while (!connection->should_close && connection->buffered_length >= TCP_LENGTH_PREFIX_SIZE) {
         // Reasemble the message length prefix
         size_t message_length = (size_t)dns_read_two_bytes(connection->buffer, 0);
-        size_t total_lengtth = TCP_LENGTH_PREFIX_SIZE + message_length;
+        size_t frame_length = TCP_LENGTH_PREFIX_SIZE + message_length;
 
         // Incomplete frame has to wait for more data to arrive
-        if (connection->buffered_length < total_lengtth) {
+        if (connection->buffered_length < frame_length) {
             break;
         }
 
@@ -561,9 +558,9 @@ static void tcp_process_message(tcp_connection_ptr connection) {
         ctx->client_address_size = connection->client_address_size;
 
         // Delete the message from buffer and move the rest to the beginning
-        memmove(connection->buffer, &connection->buffer[total_lengtth],
-                connection->buffered_length - total_lengtth);
-        connection->buffered_length -= total_lengtth;
+        memmove(connection->buffer, &connection->buffer[frame_length],
+                connection->buffered_length - frame_length);
+        connection->buffered_length -= frame_length;
 
         // Validate and answer the query
         process_query(ctx);
@@ -591,7 +588,7 @@ static void tcp_receive(tcp_connection_ptr connection) {
 
     // If received_bytes == -1 it means that an error occured during recv()
     if (received_bytes == ERR_FUNCTION) {
-        // Empty accept_que and signal interrupts are not errors
+        // No data available yet or signal interrupts are not errors
         if (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR) {
             return;
         }
@@ -637,7 +634,6 @@ static bool tcp_should_be_closed(tcp_connection_ptr connection) {
 /**
  * @brief Closes TCP connections that are marked to be closed and those that
  *        are idle for TCP_IDLE_TIMEOUT_MS
- *
  */
 static void tcp_sweep_connections(void) {
     // Iterate through all tcp connections
@@ -757,8 +753,7 @@ void proxy_server_init() {
  *
  * @note At first, the program was using poll. However the problem was that with slow
  *       upstream new DNS queries had to wait blockingly.
- *       As it is now, doh_poll() uses multi_curl which handles this problem with multi handle and
- *       every POLL_TIMEOUT_MS (1s) checks for new messages or timed out connections
+ *       As it is now, doh_poll() uses multi_curl which handles this problem with multi handle
  */
 void proxy_server_run() {
     // Just like poll, multi_curl requires an array of struct pollfd

@@ -1,5 +1,5 @@
 /**
- * @file blocklists.h
+ * @file blocklist.h
  * @author xracekm00
  * @brief Header file for blocklist module.
  * @version 0.1

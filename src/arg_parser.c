@@ -1,5 +1,5 @@
 /**
- * @file arg_parse.c
+ * @file arg_parser.c
  * @author xracekm00
  * @brief Implementation of argument parser.
  * @version 0.1

@@ -31,11 +31,19 @@ htab_ptr g_zone_table = NULL;
 volatile sig_atomic_t stop_signal = 0;
 
 // The following two signal handling functions were genereted by AI
+/**
+ * @brief Handler of SIGINT and SIGTERM, only sets the flag checked by the main loop
+ * 
+ * @param sig 
+ */
 static void stop_handler(int sig) {
     (void)sig;
     stop_signal = 1;
 }
 
+/**
+ * @brief Registers stop_handler for SIGINT and SIGTERM and ignores SIGPIPE
+ */
 static void signals_init() {
     struct sigaction sa;
     memset(&sa, 0, sizeof(sa));

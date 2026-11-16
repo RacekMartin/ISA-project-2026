@@ -21,6 +21,7 @@
 // The assignment allows to use external libraries like libcrul and openssl
 #include <curl/curl.h>
 
+// It was AI idea to not create each handle manuualy, instaed use a template
 // libcurls HTTP request handle template with all options set
 static CURL *template_handle = NULL;
 // consists of easy handles, runs all HTTP requests concurrently
@@ -35,7 +36,8 @@ static doh_request_ptr pending_requests = NULL; // Linked list of requests waiti
  *        of the already received bytes
  *
  * @note The default callback would print the content of HTTP response to stdout
- *
+ *       This function was suggested by AI and adapted by me.
+ * 
  * @param bytes - internal libcurl buffer with received data
  * @param size - always set to 1
  * @param nmemb - number of received bytes
@@ -123,6 +125,8 @@ void doh_init(void) {
     if (multi_handle == NULL) {
         error_exit("libcurl multi handle creation failed", EX_INTERNAL);
     }
+
+    return;
 }
 
 /**

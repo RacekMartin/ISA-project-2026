@@ -93,10 +93,6 @@ typedef struct {
      (blocklist_match(&(message).bytes[DNS_HEADER_SIZE], \
                       (message).query_info.qlength - DNS_QUESTION_FIXED_SIZE)))
 
-// True when message should be answered locally
-#define send_to_upstream(message) \
-    ((message).verdict == VERDICT_FORWARDED)
-
 // ***************************** FUNCTION PROTOTYPES ***************************** //
 
 void proxy_server_init(void);

@@ -1,5 +1,5 @@
 /**
- * @file blocklists.c
+ * @file blocklist.c
  * @author xracekm00
  * @brief Implements logic of blocklists loading into hash table and matching
  *        queried names against those entries.

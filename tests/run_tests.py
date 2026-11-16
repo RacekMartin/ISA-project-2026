@@ -1957,6 +1957,34 @@ def tcp_split_message():
 
 
 @test('tcp')
+def tcp_two_queries_one_segment():
+    """two queries in one segment are both answered"""
+    p = started()
+    s = tcp_connect(p.port)
+    q1, q2 = build_query('a.ads.example.com.', qid=1), build_query('b.ads.example.com.', qid=2)
+    s.sendall(struct.pack('!H', len(q1)) + q1 + struct.pack('!H', len(q2)) + q2)
+    r1, r2 = tcp_recv(s), tcp_recv(s)
+    check(r1 is not None and r2 is not None, "both queries must be answered")
+    check({Msg(r1).id, Msg(r2).id} == {1, 2}, "IDs %d %d" % (Msg(r1).id, Msg(r2).id))
+    s.close()
+
+
+@test('tcp')
+def tcp_close_while_forwarding():
+    """client closes the TCP connection while its query waits for the upstream"""
+    p = forwarded('slow1', ['-w', '4'])
+    s = tcp_connect(p.port)
+    tcp_send(s, build_query('pending.example.'))
+    time.sleep(0.2)
+    s.close()
+    time.sleep(1.3)
+    check(p.proc.poll() is None, "proxy died")
+    expect_log(p, 'pending.example. A', 'forwarded', 'NOERROR')
+    _, m, _ = ask(p.port, 'ads.example.com.')
+    check(m is not None, "proxy stopped answering")
+
+
+@test('tcp')
 def tcp_idle_does_not_stall_udp():
     """an idle TCP connection must not stall UDP"""
     p = started()

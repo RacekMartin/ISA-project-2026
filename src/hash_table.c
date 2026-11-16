@@ -54,6 +54,7 @@ htab_ptr htab_init(size_t node_count){
  * @brief Destructor of hashtable
  * 
  * @param h_table 
+ * @param usage 
  */
 void htab_free(htab_ptr h_table, htable_usage usage){
     // Check if hash table exist to prevent double free
@@ -124,7 +125,7 @@ static size_t htab_hash_function(const char *str){
  * @param h_table
  * @param key
  * 
- * @return htab_pair_ptr_t - the pair that is being asked for
+ * @return htab_pair_ptr_t - pair with the key, NULL when not found
  */
 htab_pair_ptr htab_find_element(htab_ptr h_table, const char *key){
     size_t index = htab_hash_function(key) % h_table->max_node_count;

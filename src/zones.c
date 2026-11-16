@@ -3,6 +3,9 @@
  * @author xracekm00
  * @brief Implements loading of zone files into hash table and answering
  *        queries from the loaded zones
+ * 
+ * @note Functions structure were designed with AI but fully implemented by me
+ * 
  * @date 2026-11-08
  *
  * @copyright Copyright (c) 2026

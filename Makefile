@@ -27,7 +27,7 @@ src/arg_parser.o: src/arg_parser.c src/arg_parser.h src/error.h
 	$(CC) $(CFLAGS) -c src/arg_parser.c -o src/arg_parser.o
 
 src/error.o: src/error.c src/error.h src/arg_parser.h src/proxy_server.h src/blocklist.h \
-			 src/hash_table.h src/doh_forwarding.h
+			 src/hash_table.h src/doh_forwarding.h src/dns_message.h
 	$(CC) $(CFLAGS) -c src/error.c -o src/error.o
 
 src/proxy_server.o: src/proxy_server.c src/proxy_server.h src/blocklist.h src/dns_message.h \
@@ -48,7 +48,7 @@ src/blocklist.o: src/blocklist.c src/blocklist.h src/hash_table.h src/error.h \
 	$(CC) $(CFLAGS) -c src/blocklist.c -o src/blocklist.o
 
 src/doh_forwarding.o: src/doh_forwarding.c src/doh_forwarding.h src/arg_parser.h src/error.h \
-					  src/dns_message.h
+					  src/dns_message.h src/proxy_server.h src/blocklist.h
 	$(CC) $(CFLAGS) -c src/doh_forwarding.c -o src/doh_forwarding.o
 
 src/zones.o: src/zones.c src/zones.h src/dns_message.h src/hash_table.h src/blocklist.h \

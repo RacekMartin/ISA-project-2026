@@ -9,6 +9,10 @@ messages over raw UDP/TCP sockets and checks the responses, the query log on `st
 fake DoH upstream (HTTP/1.1, optionally TLS with a self-signed certificate) that
 records every request, so no Internet access is needed.
 
+Pridal som tam dva testy:
+tcp_two_queries_one_segment():
+tcp_close_while_forwarding():
+
 ## Requirements
 
 - Python 3.8+ (standard library only)
@@ -33,13 +37,13 @@ The exit code is 0 when all selected tests pass.
 
 | Category      | What is checked                                                                 |
 |---------------|---------------------------------------------------------------------------------|
-| `cli`         | `-h`/`--help`, `EX_USAGE` (64) for invalid, repeated and missing options         |
-| `startup`     | `listening on` lines, `-a`, port in use (69), 200 000 entries < 5 s, signals     |
-| `validation`  | message processing steps 1-8, header flags and `OPT` of the proxy's responses    |
-| `log`         | one line per message, escapes, lowercase names, type mnemonics, client format    |
-| `blocklist`   | subtree matching, hosts(5) format, CRLF, ignored names, `<file>:<line>:` errors  |
-| `forwarding`  | RFC 8484 request, unchanged relay, `SERVFAIL` cases, timeout, TLS, truncation    |
-| `concurrency` | a slow upstream must not delay other queries                                     |
-| `zones`       | answers, `CNAME` chains, `NXDOMAIN`/NODATA with `SOA`, nested zones, errors      |
+| `cli`         | `-h`/`--help`, `EX_USAGE` (64) for invalid, repeated and missing options        |
+| `startup`     | `listening on` lines, `-a`, port in use (69), 200 000 entries < 5 s, signals    |
+| `validation`  | message processing steps 1-8, header flags and `OPT` of the proxy's responses   |
+| `log`         | one line per message, escapes, lowercase names, type mnemonics, client format   |
+| `blocklist`   | subtree matching, hosts(5) format, CRLF, ignored names, `<file>:<line>:` errors |
+| `forwarding`  | RFC 8484 request, unchanged relay, `SERVFAIL` cases, timeout, TLS, truncation   |
+| `concurrency` | a slow upstream must not delay other queries                                    |
+| `zones`       | answers, `CNAME` chains, `NXDOMAIN`/NODATA with `SOA`, nested zones, errors     |
 | `tcp`         | length prefix, several queries per connection, split messages, no truncation    |
-| `shutdown`    | `SIGTERM` with a query in flight                                                 |
+| `shutdown`    | `SIGTERM` with a query in flight                                                |
