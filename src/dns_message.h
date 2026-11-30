@@ -43,7 +43,6 @@
 
 #define DNS_CLASS_IN 1    // QCLASS of the internet, the only one supported
 
-
 #define DNS_TYPE_A 1      // IPv4 address
 #define DNS_TYPE_NS 2     // Name server
 #define DNS_TYPE_CNAME 5  // alternative name
@@ -92,14 +91,13 @@ typedef struct{
     uint16_t nscount;   // authority RR count by zone module
 }* dns_header_ptr, dns_header_t;
 
-// Data type storing additional inforamtion about queried question
-// and optional resource records
+// Data type storing additional inforamtion about the question and additional RRs
 typedef struct{
     // Primary question information
     uint16_t qtype;
     uint16_t qclass;
     uint16_t qlength;
-    // Optional record information
+    // OPT RR information
     bool has_opt;
     size_t opt_payload_size;
 } *query_info_ptr, query_info_t;

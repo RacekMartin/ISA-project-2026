@@ -21,9 +21,9 @@
 
 #define LOG_QNAME_LEN (4 * DNS_MAX_NAME_LENGTH + 1) // Max question name length
 
-#define LOG_TIMESTAMP_LEN 32 // Rounded timestamp string length 
+#define LOG_TIMESTAMP_LEN 32 // timestamp string length rounded up
 
-#define LOG_FIELD_SIZE 16 // Rounded qtype/verdict/rcode string length 
+#define LOG_FIELD_SIZE 16 // qtype/verdict/rcode string length rounded up
 
 #define LOG_MAX_CHAR_LEN 6 // Worst case scenario the character has to be stored as "\DDD.\0"
 

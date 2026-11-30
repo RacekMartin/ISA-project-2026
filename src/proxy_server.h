@@ -61,7 +61,7 @@ typedef struct {
 } *tcp_connection_ptr, tcp_connection_t;
 
 /**
- * @brief Data type storing information abbout one received DNS message until
+ * @brief Data type storing information about one received DNS message until
  *        response is sent. The response is built in its "response_buffer", which is
  *        universal for TCP and UDP - the first two bytes are reserved for TCP length prefix
  */

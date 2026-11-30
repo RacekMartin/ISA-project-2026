@@ -19,7 +19,7 @@
  * @brief This table is AI generated. I found the registry on official
  *        IANA website, but didn't want ot waste time rewriting it to code manually
  *
- * IANA "Resource Record (RR) TYPEs" registry, state of 2026-10-16:
+ * IANA "Resource Record (RR) TYPEs" registry, state of 2026-16-10:
  * https://www.iana.org/assignments/dns-parameters/dns-parameters.xhtml#dns-parameters-4
  * Value 255 is registered as "*", the assignment requires the mnemonic "ANY".
  */
@@ -125,8 +125,8 @@ static bool parse_question(const uint8_t *dns_message, size_t msg_length, query_
         }
         
         // Advance the offset and increment the name length counter
-        question_len += 1 + label_len;
-        offset += 1 + label_len;
+        question_len += (1 + label_len);
+        offset += (1 + label_len);
     }
 
     // Check if the name length isn't longer than allowed
@@ -151,8 +151,8 @@ static bool parse_question(const uint8_t *dns_message, size_t msg_length, query_
 }
 
 /**
- * @brief Skips the name of resource record (answer, authority, additional) and
- *        sets the value of offset parameter
+ * @brief Skips the name of resource record (answer, authority, additional), validates
+ *        each ones format and sets the value of offset parameter
  *
  * @note Compression pointer can be present.
  * 
@@ -160,7 +160,8 @@ static bool parse_question(const uint8_t *dns_message, size_t msg_length, query_
  * @param msg_length 
  * @param offset 
  *
- * @return bool - true when name was skipped, false otherwise
+ * @return bool - true when all RRs have valid format and are skipped successfully,
+ *                false otherwise
  */
 static bool skip_rr_name(const uint8_t *dns_message, size_t msg_length, size_t *offset){
     size_t label_len = 0;
@@ -183,7 +184,7 @@ static bool skip_rr_name(const uint8_t *dns_message, size_t msg_length, size_t *
         
         // Label is a pointer
         if (label_len >= DNS_MIN_POINTER){
-            // Check if the pointer fit into the dns_message
+            // Check if the pointer fits into the dns_message
             if (*offset + DNS_RR_POINTER_SIZE > msg_length){
                 return false;
             }
@@ -205,23 +206,24 @@ static bool skip_rr_name(const uint8_t *dns_message, size_t msg_length, size_t *
         }
         
         // Advance the offset
-        *offset += 1 + label_len;
+        *offset += (1 + label_len);
     }
     // Other checks are performed in handle_rrs function
 }
 
 /**
  * @brief Skips all resource records and validates the OPT record if present.
- *        Sets optional RR info inf query_info passed as parameters
+ *        Sets additional RR info within query_info passed as parameters
  * 
  * @param dns_message 
  * @param msg_length 
  * @param query_info 
  * 
- * @return bool - true if all records were skipped successfully, false otherwise
+ * @return bool - true if all records were skipped successfully and OPT has been validated,
+ *                false otherwise
  */
 static bool handle_rrs(const uint8_t *dns_message, size_t msg_length, query_info_ptr query_info){
-    // Set offset to right after the question
+    // Set offset to point to right after the question
     size_t offset = DNS_HEADER_SIZE + query_info->qlength;
 
     // Each RR has TYPE, CLASS, (TTL), RDLENGTH 
@@ -247,7 +249,7 @@ static bool handle_rrs(const uint8_t *dns_message, size_t msg_length, query_info
             return false;
         }
 
-        // Empty namee represents root
+        // Empty name represents root
         bool owner_is_root = (offset == (rr_name_start + 1));
 
         // Check if there is enough space for TYPE, CLASS, TTL and RDLENGTH
@@ -259,7 +261,7 @@ static bool handle_rrs(const uint8_t *dns_message, size_t msg_length, query_info
         type = dns_read_two_bytes(dns_message, offset);
         class = dns_read_two_bytes(dns_message, offset + 2);
         rdlength = dns_read_two_bytes(dns_message, offset + 8);
-        // Advance the offset - skip TYPE, CLASS, TTL(4B) and RDLENGTH
+        // Advance the offset
         offset += DNS_RR_FIXED_SIZE;
 
         // Check if there is enough space for RDATA
@@ -275,7 +277,7 @@ static bool handle_rrs(const uint8_t *dns_message, size_t msg_length, query_info
             if (i < ancount + nscount){
                 return false;
             }
-            // OPT can only be preseent when the owner is root
+            // OPT can only be present when the owner is root
             if (!owner_is_root){
                 return false;
             }
@@ -441,6 +443,7 @@ size_t dns_build_response(dns_message_ptr dns_message, uint8_t *response){
  * @return bool - true when the response is OK, false otherwise
  */
 bool dns_check_upstream_response(dns_message_ptr query, const uint8_t *response, size_t response_len){
+    // Aux var to make code more readable
     size_t qlength = query->query_info.qlength;
 
     // Check if the response is within dns message bounds
@@ -483,12 +486,13 @@ bool dns_check_upstream_response(dns_message_ptr query, const uint8_t *response,
 }
 
 /**
- * @brief Returns string representation of the dns question's type.
+ * @brief Returns string representation of the dns question's type
  * 
  * @note Searches the global dns_types table.
  * 
- * @param type 
- * @return const char* - String representation of the type, NULL if not found
+ * @param type
+ * 
+ * @return string representation of the type, NULL if not present in the IANA registry
  */
 const char *dns_type_to_string(uint16_t type){
     // Linear search might be efficient enugh but since the array is sorted 
@@ -517,7 +521,7 @@ const char *dns_type_to_string(uint16_t type){
 
 /**
  * @brief Checks whether the type parameter belongs to IANA rr types table.
- *        If it does, stores its numeric value into type parameter
+ *        If it does, returns its numeric value within the type parameter
  * 
  * @param name 
  * @param type 

@@ -21,14 +21,14 @@
 // The assignment allows to use external libraries like libcrul and openssl
 #include <curl/curl.h>
 
-// It was AI idea to not create each handle manuualy, instaed use a template
-// libcurls HTTP request handle template with all options set
+// It was AI idea to not create each handle manually, instead use a template.
+// libcurls HTTP transfer handle
 static CURL *template_handle = NULL;
-// consists of easy handles, runs all HTTP requests concurrently
+// consists of easy handles
 static CURLM *multi_handle = NULL;
 
-static bool curl_has_been_init = false; // libcurl has been initialized
-static struct curl_slist *http_headers = NULL; // Linked list of HTTP headers sent with every request
+static bool curl_has_been_init = false;         // libcurl has been initialized
+static struct curl_slist *http_headers = NULL;  // Linked list of HTTP headers sent with every request
 static doh_request_ptr pending_requests = NULL; // Linked list of requests waiting for response
 
 /**
@@ -67,7 +67,7 @@ static size_t write_callback(char *bytes, size_t size, size_t nmemb, void *userd
  * @note Has to be called once per program
  */
 void doh_init(void) {
-    // Initialize libcurl
+    // Initialize libcurl environment
     if (curl_global_init(CURL_GLOBAL_DEFAULT) != CURLE_OK) {
         error_exit("libcrul initialization failed", EX_INTERNAL);
     }
@@ -79,12 +79,10 @@ void doh_init(void) {
         error_exit("libcrul handle creation failed", EX_INTERNAL);
     }
 
-    /**
-     * @brief HTTP headers necessary for DoH forwarding.
-     *        The empty "Expect:" deactivates waiting for response
-     */
+    // Specify the necessary HTTP headers
     const char *headers_content[] = {"Content-Type: application/dns-message",
-                                     "Accept: application/dns-message", "Expect:"};
+                                     "Accept: application/dns-message",
+                                     "Expect:"};
 
     // Create the linked lis of HTTP headers
     for (size_t i = 0; i < sizeof(headers_content) / sizeof(headers_content[0]); i++) {
@@ -160,9 +158,6 @@ static void doh_request_release(doh_request_ptr request) {
 /**
  * @brief Creates a DoH request for dns query and passes it to the multi handle
  *
- * @note DNS message is read from ctx->dns_message.bytes and theresponse is
- *       stored in ctx_response(ctx)
- *
  * @param query_ctx
  *
  * @return bool - true when the request was created successfully, false otherwise
@@ -181,11 +176,9 @@ bool doh_request_create(query_context_ptr query_ctx) {
         return false;
     }
     new_request->query_ctx = query_ctx;
-
-    // Nothing has been received from the upstream yet
     query_ctx->response_length = 0;
     
-    // HTTP request body is the DNS query, its length has to be set
+    // HTTP request's body is the DNS query, it's length has to be set
     curl_easy_setopt(new_request->easy_handle, CURLOPT_POSTFIELDS, query_ctx->dns_message.bytes);
     curl_easy_setopt(new_request->easy_handle, CURLOPT_POSTFIELDSIZE, (long)query_ctx->message_length);
     // Set the destination where the callback write function stores the received data
@@ -212,7 +205,7 @@ bool doh_request_create(query_context_ptr query_ctx) {
 }
 
 /**
- * @brief Waits until proxy or upstream socket is ready, timeout occurs or signal is received
+ * @brief Waits until proxy or upstream socket is ready, timeout occures or signal is received
  *
  * @param fds
  * @param fd_count
@@ -286,7 +279,7 @@ bool doh_next_finished(query_context_ptr *query_ctx) {
 /**
  * @brief Stops one pending request and passes over its query context 
  *
- * @note Used on SIGINT/SIGTERM , in a loop until all pending queries are answered suitably
+ * @note Used on SIGINT/SIGTERM, in a loop until all pending queries are answered suitably
  *
  * @param query_ctx
  *

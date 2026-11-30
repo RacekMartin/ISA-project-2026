@@ -2,7 +2,7 @@
  * @file proxy_server.c
  * @author xracekm00
  * @brief Implements the proxy server logic: creates and binds sockets, initializes the
- *        main poll loop, handles query context and suitable takes care of each and every
+ *        main poll loop, handles query context and suitably takes care of each and every
  *        received DNS query. Supports communication via both TCP and UDP transport protocols
  *
  * @version 0.1
@@ -71,8 +71,7 @@ static void socket_open(int family, int pdu_type, const void *addr, long port) {
     // Create new socket
     int socket_fd = socket(family, pdu_type, 0);
     if (socket_fd == INVALID_DESCRIPTOR) {
-        error_exit("Error occured while creating socket: %s", EX_UNAVAILABLE,
-                    strerror(errno));
+        error_exit("Error occured while creating socket: %s", EX_UNAVAILABLE, strerror(errno));
     }
 
     // Register the socket
@@ -86,10 +85,8 @@ static void socket_open(int family, int pdu_type, const void *addr, long port) {
      */
     if (pdu_type == SOCK_STREAM) {
         int reuse_address = 1;
-        if (setsockopt(socket_fd, SOL_SOCKET, SO_REUSEADDR, &reuse_address, sizeof(int)) ==
-            ERR_FUNCTION) {
-            error_exit("Error occured while setting socket options: %s", EX_INTERNAL,
-                       strerror(errno));
+        if (setsockopt(socket_fd, SOL_SOCKET, SO_REUSEADDR, &reuse_address, sizeof(int)) == ERR_FUNCTION) {
+            error_exit("Error occured while setting socket options: %s", EX_INTERNAL, strerror(errno));
         }
     }
 
@@ -99,10 +96,8 @@ static void socket_open(int family, int pdu_type, const void *addr, long port) {
      */
     if (family == AF_INET6) {
         int only_ipv6 = 1;
-        if (setsockopt(socket_fd, IPPROTO_IPV6, IPV6_V6ONLY, &only_ipv6, sizeof(int)) ==
-            ERR_FUNCTION) {
-            error_exit("Error occured while setting socket options: %s", EX_INTERNAL,
-                        strerror(errno));
+        if (setsockopt(socket_fd, IPPROTO_IPV6, IPV6_V6ONLY, &only_ipv6, sizeof(int)) == ERR_FUNCTION) {
+            error_exit("Error occured while setting socket options: %s", EX_INTERNAL, strerror(errno));
         }
     }
 
@@ -138,8 +133,8 @@ static void socket_open(int family, int pdu_type, const void *addr, long port) {
 
     /**
      * @note After binding the socket, TCP needs to change the socket's state from passive to
-     * listening. Listening sockets start filling the syn_que and accept_que with (half)opened TCP
-     * connections
+     * listening. Listening sockets start filling the syn_que and accept_que with (half)opened
+     * TCP connections
      */
     if (listen(socket_fd, TCP_LISTEN_BACKLOG) == ERR_FUNCTION) {
         error_exit("Unable to listen on socket: %s", EX_UNAVAILABLE, strerror(errno));
@@ -241,21 +236,20 @@ static void deliver_dns_response(query_context_ptr ctx) {
 
     // Send reponse over the correct transport protocol
     switch (ctx->protocol) {
-    case TRANSPORT_UDP:
-        // DNS response sent from the same socket that received the query
-        if (sendto(ctx->udp_socket_fd, ctx_response(ctx), ctx->response_length, 0,
-                   (struct sockaddr *)&ctx->client_address,
-                   ctx->client_address_size) == ERR_FUNCTION) {
-            fprintf(stderr, "Sending DNS response back failed : %s\n", strerror(errno));
-        }
-        break;
-    case TRANSPORT_TCP:
-        // Makes sure that two bytes of length preffix are inserted and that
-        // response is sent from the same socket that received the query
-        tcp_send_response(ctx);
-        break;
-    default:
-        break;
+        case TRANSPORT_UDP:
+            // DNS response is sent from the same socket that received the query
+            if (sendto(ctx->udp_socket_fd, ctx_response(ctx), ctx->response_length, 0,
+                       (struct sockaddr *)&ctx->client_address, ctx->client_address_size) == ERR_FUNCTION) {
+                fprintf(stderr, "Sending DNS response failed : %s\n", strerror(errno));
+            }
+            break;
+        case TRANSPORT_TCP:
+            // Makes sure that two bytes of length preffix are inserted and that
+            // response is sent from the same socket that received the query
+            tcp_send_response(ctx);
+            break;
+        default:
+            break;
     }
 
     // Log the message and free the context
@@ -311,7 +305,7 @@ static void forward_finish(query_context_ptr ctx) {
         ctx->response_length = 0;
     }
 
-    // For TCP, decrement the connections pending queries counter
+    // For TCP, decrement the connection's pending queries counter
     if (ctx->protocol == TRANSPORT_TCP) {
         ctx->connection->pending_queries--;
     }
@@ -360,7 +354,7 @@ static void process_query(query_context_ptr ctx) {
 
 /**
  * @brief Receives one datagram, stores its data into query cotnext and
- *        invoked message processing functions
+ *        invokes message processing function
  *
  * @note One fault datagram doesn't crash the whole program
  *
@@ -372,9 +366,8 @@ static void udp_receive(int socket_fd) {
     ctx->client_address_size = sizeof(ctx->client_address);
 
     // Copy received dgram into query context buffer
-    ssize_t received_bytes =
-        recvfrom(socket_fd, ctx->dns_message.bytes, DNS_MESSAGE_SIZE, 0,
-                 (struct sockaddr *)&ctx->client_address, &ctx->client_address_size);
+    ssize_t received_bytes = recvfrom(socket_fd, ctx->dns_message.bytes, DNS_MESSAGE_SIZE, 0,
+        (struct sockaddr *)&ctx->client_address, &ctx->client_address_size);
 
     // Program has to continue when one of DNS queries wasn't received successfully
     if (received_bytes == ERR_FUNCTION) {
@@ -414,14 +407,14 @@ static void tcp_send_response(query_context_ptr ctx) {
 
     /**
      * @note DNS message can be devided into multiple segments, therefore send()
-     *        has to be called in a loop until the whole message has been sent
+     *       has to be called in a loop until the whole message has been sent
      */
     while (sent_length < total_length) {
         ssize_t sent_bytes = send(ctx->connection->socket_fd, ctx->response_buffer + sent_length,
                                   total_length - sent_length, 0);
         // Chcek if send was successfull
         if (sent_bytes == ERR_FUNCTION) {
-            // When signal interrupt occurec, continue
+            // When signal interrupt occured, continue
             if (errno == EINTR) {
                 continue;
             }
@@ -489,12 +482,11 @@ static void tcp_accept(int listen_fd) {
 
     // Set how long can one send() block the program flow on inactive client
     struct timeval send_timeout = {TCP_SEND_TIMEOUT_S, 0};
-    if (setsockopt(socket_fd, SOL_SOCKET, SO_SNDTIMEO, &send_timeout, sizeof(send_timeout)) ==
-        ERR_FUNCTION) {
+    if (setsockopt(socket_fd, SOL_SOCKET, SO_SNDTIMEO, &send_timeout, sizeof(send_timeout)) == ERR_FUNCTION) {
         fprintf(stderr, "Setting TCP send timeout failed: %s\n", strerror(errno));
     }
 
-    // Update the timer and store the connection int the free slot
+    // Update the timer and store the connection into the free slot
     clock_gettime(CLOCK_MONOTONIC, &new_connection->last_activity);
     tcp_connections[slot] = new_connection;
 
@@ -553,11 +545,12 @@ static void tcp_process_message(tcp_connection_ptr connection) {
         // Set the attirbutes
         ctx->message_length = message_length;
         ctx->connection = connection;
+
         // Store the client address and its size into the DNS query cotnext
         memcpy(&ctx->client_address, &connection->client_address, connection->client_address_size);
         ctx->client_address_size = connection->client_address_size;
 
-        // Delete the message from buffer and move the rest to the beginning
+        // Delete the message from buffer and move the rest of the buffer to the beginning
         memmove(connection->buffer, &connection->buffer[frame_length],
                 connection->buffered_length - frame_length);
         connection->buffered_length -= frame_length;
@@ -577,8 +570,7 @@ static void tcp_process_message(tcp_connection_ptr connection) {
 static void tcp_receive(tcp_connection_ptr connection) {
     // Read as much data as possible to fill the empty space in connection's buffer
     size_t size_to_read = sizeof(connection->buffer) - connection->buffered_length;
-    ssize_t received_bytes = recv(
-        connection->socket_fd, &connection->buffer[connection->buffered_length], size_to_read, 0);
+    ssize_t received_bytes = recv(connection->socket_fd, &connection->buffer[connection->buffered_length], size_to_read, 0);
 
     // If received_bytes == 0 it means that client has sent FIN
     if (received_bytes == 0) {
@@ -612,7 +604,7 @@ static void tcp_receive(tcp_connection_ptr connection) {
  *
  * @param connection
  *
- * @return bool - true when if does, false otherwise
+ * @return bool - true if it does, false otherwise
  */
 static bool tcp_should_be_closed(tcp_connection_ptr connection) {
     // Connections with pendin queries stay open
@@ -670,12 +662,12 @@ static tcp_connection_ptr tcp_find_connection(int socket_fd) {
 /****************************** PROXY SERVER ******************************/
 
 /**
- * @brief A first fills the poll array with UDP sockets and TCP listening sockets,
+ * @brief Firstly fills the poll array with UDP sockets and TCP listening sockets,
  *        then with every open TCP connection
  *
  * @param poll_fds_array
  *
- * @return unsigned int - number of sockets  in the poll array
+ * @return number of sockets in the poll array
  */
 static unsigned int build_poll_array(struct curl_waitfd *poll_fds_array) {
     unsigned int count = 0;
@@ -714,33 +706,33 @@ void proxy_server_init() {
     // When -a argument is specified handle IPv4 / IPv6 only for TCP and UDP
     // Otherwise handle both familis for both transport protocols
     switch (g_args->address_family) {
-    case AF_INET:
-        socket_open(AF_INET, SOCK_DGRAM, &g_args->address_binary, g_args->port);
-        socket_open(AF_INET, SOCK_STREAM, &g_args->address_binary, g_args->port);
+        case AF_INET:
+            socket_open(AF_INET, SOCK_DGRAM, &g_args->address_binary, g_args->port);
+            socket_open(AF_INET, SOCK_STREAM, &g_args->address_binary, g_args->port);
 
-        fprintf(stderr, "listening on %s:%ld\n", g_args->address, g_args->port);
-        fprintf(stderr, "listening on %s:%ld\n", g_args->address, g_args->port);
-        break;
-    case AF_INET6:
-        socket_open(AF_INET6, SOCK_DGRAM, &g_args->address_binary, g_args->port);
-        socket_open(AF_INET6, SOCK_STREAM, &g_args->address_binary, g_args->port);
+            fprintf(stderr, "listening on %s:%ld\n", g_args->address, g_args->port);
+            fprintf(stderr, "listening on %s:%ld\n", g_args->address, g_args->port);
+            break;
+        case AF_INET6:
+            socket_open(AF_INET6, SOCK_DGRAM, &g_args->address_binary, g_args->port);
+            socket_open(AF_INET6, SOCK_STREAM, &g_args->address_binary, g_args->port);
 
-        fprintf(stderr, "listening on [%s]:%ld\n", g_args->address, g_args->port);
-        fprintf(stderr, "listening on [%s]:%ld\n", g_args->address, g_args->port);
-        break;
-    case AF_UNSPEC:
-        socket_open(AF_INET, SOCK_DGRAM, &local_address, g_args->port);
-        socket_open(AF_INET, SOCK_STREAM, &local_address, g_args->port);
-        socket_open(AF_INET6, SOCK_DGRAM, &in6addr_any, g_args->port);
-        socket_open(AF_INET6, SOCK_STREAM, &in6addr_any, g_args->port);
+            fprintf(stderr, "listening on [%s]:%ld\n", g_args->address, g_args->port);
+            fprintf(stderr, "listening on [%s]:%ld\n", g_args->address, g_args->port);
+            break;
+        case AF_UNSPEC:
+            socket_open(AF_INET, SOCK_DGRAM, &local_address, g_args->port);
+            socket_open(AF_INET, SOCK_STREAM, &local_address, g_args->port);
+            socket_open(AF_INET6, SOCK_DGRAM, &in6addr_any, g_args->port);
+            socket_open(AF_INET6, SOCK_STREAM, &in6addr_any, g_args->port);
 
-        fprintf(stderr, "listening on 0.0.0.0:%ld\n", g_args->port);
-        fprintf(stderr, "listening on 0.0.0.0:%ld\n", g_args->port);
-        fprintf(stderr, "listening on [::]:%ld\n", g_args->port);
-        fprintf(stderr, "listening on [::]:%ld\n", g_args->port);
-        break;
-    default:
-        break;
+            fprintf(stderr, "listening on 0.0.0.0:%ld\n", g_args->port);
+            fprintf(stderr, "listening on 0.0.0.0:%ld\n", g_args->port);
+            fprintf(stderr, "listening on [::]:%ld\n", g_args->port);
+            fprintf(stderr, "listening on [::]:%ld\n", g_args->port);
+            break;
+        default:
+            break;
     }
 
     return;
@@ -753,10 +745,10 @@ void proxy_server_init() {
  *
  * @note At first, the program was using poll. However the problem was that with slow
  *       upstream new DNS queries had to wait blockingly.
- *       As it is now, doh_poll() uses multi_curl which handles this problem with multi handle
+ *       As it is now, doh_poll() uses multi_curl API which handles this problem
  */
 void proxy_server_run() {
-    // Just like poll, multi_curl requires an array of struct pollfd
+    // curl_multi_poll requires an array of socket file descriptors
     struct curl_waitfd poll_fds_array[POLL_ARRAY_SIZE];
 
     // The proxy server's main loop
@@ -790,7 +782,7 @@ void proxy_server_run() {
             }
         }
 
-        // Answer DNS queries that were ansered by upstream
+        // Reply to DNS queries that were answered by upstream
         query_context_ptr query_ctx;
 
         while (doh_next_finished(&query_ctx)) {

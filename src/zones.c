@@ -134,6 +134,7 @@ static bool field_to_wire_format(const char *text, uint8_t *wire) {
 
 /**
  * @brief Checks whether the name or its substring belongs to local zone
+ *        with apex specified by parameter
  *
  * @note Continuously removes labels from the left
  *
@@ -175,7 +176,7 @@ static zone_node_ptr zone_lookup(const uint8_t *name) {
 }
 
 /**
- * @brief Finds the apex of a zone in which the name belongs to
+ * @brief Finds the apex of a zone to which the name belongs to
  *
  * @note The name parameter has to be in lowercase
  * 
@@ -199,7 +200,7 @@ static const uint8_t *find_zone_apex(const uint8_t *name) {
         }
         
         // Skip one label
-        name_offset += name[name_offset] + 1;
+        name_offset += (1 + name[name_offset]);
     }
 }
 
@@ -208,7 +209,7 @@ static const uint8_t *find_zone_apex(const uint8_t *name) {
  *
  * @param name
  *
- * @return zone_node_ptr - pointer to newly created node, NULL if allocation failed
+ * @return zone_node_ptr - pointer to newly created node
  */
 static zone_node_ptr create_node(const uint8_t *name) {
     // Create new zone file htable entry
@@ -245,7 +246,7 @@ static void add_parent_nodes(const uint8_t *owner) {
 }
 
 /**
- * @brief Appends new resource new_record to linked list of coresponding owner node
+ * @brief Appends new RR to linked list of coresponding owner node
  *
  * @param owner
  * @param new_record
@@ -383,81 +384,81 @@ static bool parse_rdata(uint16_t rr_type, char **rdata_tokens, size_t token_coun
     uint64_t numeric_value;
 
     switch (rr_type) {
-    case DNS_TYPE_A:
-        // Chcek if token count and the data it self is valid
-        if (token_count != 1 || inet_pton(AF_INET, rdata_tokens[0], rrecord->rdata) != 1) {
-            return false;
-        }
-        rrecord->rdata_size = 4;
-        break;
-    case DNS_TYPE_AAAA:
-        // Chcek if token count and the data it self is valid
-        if (token_count != 1 || inet_pton(AF_INET6, rdata_tokens[0], rrecord->rdata) != 1) {
-            return false;
-        }
-        rrecord->rdata_size = 16;
-        break;
-    case DNS_TYPE_NS:
-    case DNS_TYPE_CNAME:
-        // Both require exactly one name which should be stored in wire format
-        if (token_count != 1 || !field_to_wire_format(rdata_tokens[0], rrecord->rdata)) {
-            return false;
-        }
-        rrecord->rdata_size = strlen((const char *)rrecord->rdata) + 1;
-        break;
-    case DNS_TYPE_MX: {
-        // Chcek if token count and the data it self is valid
-        if (token_count != 2 ||
-            !token_to_number(rdata_tokens[0], ZONE_MAX_MX_PREF, &numeric_value)) {
-            return false;
-        }
-        // Store the number in network byte order
-        uint16_t numeric_value_net = htons((uint16_t)numeric_value);
-        memcpy(rrecord->rdata, &numeric_value_net, 2);
-        // Store the mail server name right after its administrative distance
-        if (!field_to_wire_format(rdata_tokens[1], &rrecord->rdata[2])) {
-            return false;
-        }
-        // Two for the administrative distance of mail server, one to include the terminating \00
-        rrecord->rdata_size = 2 + strlen((const char *)&rrecord->rdata[2]) + 1;
-        break;
-    }
-    case DNS_TYPE_SOA: {
-        if (token_count != 7) {
-            return false;
-        }
-        // Index in rdata where the following data should be stores
-        size_t offset = 0;
-
-        // Handle the mname and rname
-        if (!field_to_wire_format(rdata_tokens[0], &rrecord->rdata[offset])) {
-            return false;
-        }
-        offset += strlen((const char *)&rrecord->rdata[offset]) + 1;
-
-        if (!field_to_wire_format(rdata_tokens[1], &rrecord->rdata[offset])) {
-            return false;
-        }
-        offset += strlen((const char *)&rrecord->rdata[offset]) + 1;
-
-        // Handle the 5 following 32-bit numbers
-        for (int i = 2; i < 7; i++) {
-            uint64_t upper_bound = (i == 6) ? ZONE_MAX_TTL : ZONE_MAX_SOA_COUNTER;
-            if (!token_to_number(rdata_tokens[i], upper_bound, &numeric_value)) {
+        case DNS_TYPE_A:
+            // Chcek if token count and the data it self is valid
+            if (token_count != 1 || inet_pton(AF_INET, rdata_tokens[0], rrecord->rdata) != 1) {
                 return false;
             }
-
+            rrecord->rdata_size = 4;
+            break;
+        case DNS_TYPE_AAAA:
+            // Chcek if token count and the data it self is valid
+            if (token_count != 1 || inet_pton(AF_INET6, rdata_tokens[0], rrecord->rdata) != 1) {
+                return false;
+            }
+            rrecord->rdata_size = 16;
+            break;
+        case DNS_TYPE_NS:
+        case DNS_TYPE_CNAME:
+            // Both require exactly one name which should be stored in wire format
+            if (token_count != 1 || !field_to_wire_format(rdata_tokens[0], rrecord->rdata)) {
+                return false;
+            }
+            rrecord->rdata_size = strlen((const char *)rrecord->rdata) + 1;
+            break;
+        case DNS_TYPE_MX: {
+            // Chcek if token count and the data it self is valid
+            if (token_count != 2 ||
+                !token_to_number(rdata_tokens[0], ZONE_MAX_MX_PREF, &numeric_value)) {
+                return false;
+            }
             // Store the number in network byte order
-            uint32_t numeric_value_net = htonl((uint32_t)numeric_value);
-            memcpy(&rrecord->rdata[offset], &numeric_value_net, 4);
-            offset += 4;
+            uint16_t numeric_value_net = htons((uint16_t)numeric_value);
+            memcpy(rrecord->rdata, &numeric_value_net, 2);
+            // Store the mail server name right after its administrative distance
+            if (!field_to_wire_format(rdata_tokens[1], &rrecord->rdata[2])) {
+                return false;
+            }
+            // Two for the administrative distance of mail server, one to include the terminating \00
+            rrecord->rdata_size = 2 + strlen((const char *)&rrecord->rdata[2]) + 1;
+            break;
         }
-        rrecord->rdata_size = offset;
-        break;
-    }
-    default:
-        return false;
-        break;
+        case DNS_TYPE_SOA: {
+            if (token_count != 7) {
+                return false;
+            }
+            // Index in rdata where the following data should be stores
+            size_t offset = 0;
+
+            // Handle the mname and rname
+            if (!field_to_wire_format(rdata_tokens[0], &rrecord->rdata[offset])) {
+                return false;
+            }
+            offset += strlen((const char *)&rrecord->rdata[offset]) + 1;
+
+            if (!field_to_wire_format(rdata_tokens[1], &rrecord->rdata[offset])) {
+                return false;
+            }
+            offset += strlen((const char *)&rrecord->rdata[offset]) + 1;
+
+            // Handle the 5 following 32-bit numbers
+            for (int i = 2; i < 7; i++) {
+                uint64_t upper_bound = (i == 6) ? ZONE_MAX_TTL : ZONE_MAX_SOA_COUNTER;
+                if (!token_to_number(rdata_tokens[i], upper_bound, &numeric_value)) {
+                    return false;
+                }
+
+                // Store the number in network byte order
+                uint32_t numeric_value_net = htonl((uint32_t)numeric_value);
+                memcpy(&rrecord->rdata[offset], &numeric_value_net, 4);
+                offset += 4;
+            }
+            rrecord->rdata_size = offset;
+            break;
+        }
+        default:
+            return false;
+            break;
     }
 
     return true;
@@ -510,7 +511,7 @@ static void parse_record(char **rrecord_tokens, size_t token_count, bool begins_
     }
     uint16_t type;
     if (!get_dns_type(rrecord_tokens[token_idx++], &type)) {
-        zone_error("record type is not supported");
+        zone_error("record type is not registerred with IANA");
     }
 
     /**
@@ -521,7 +522,8 @@ static void parse_record(char **rrecord_tokens, size_t token_count, bool begins_
         if (type != DNS_TYPE_SOA) {
             zone_error("Zone file has no $ORIGIN, the first record is expected to be SOA");
         }
-        zone_parser.origin_len = strlen((const char *)owner) + 1;
+
+        zone_parser.origin_len = (strlen((const char *)owner) + 1);
         memcpy(zone_parser.origin, owner, zone_parser.origin_len);
         zone_parser.has_origin = true;
     }
@@ -596,7 +598,6 @@ static void parse_record(char **rrecord_tokens, size_t token_count, bool begins_
         if (apex_node == NULL){
             apex_node = create_node(zone_parser.origin);
         }
-        
 
         if (apex_node->soa_record != NULL) {
             free(new_record);
@@ -672,6 +673,7 @@ void zonefile_load(const char *zf_path) {
     // Init zone parser for currently processed zonefile
     memset(&zone_parser, 0, sizeof(zone_parser));
     zone_parser.path = zf_path;
+
     // Open zone file for reading
     zonefile_fd = fopen(zf_path, "r");
     if (zonefile_fd == NULL) {
@@ -689,7 +691,7 @@ void zonefile_load(const char *zf_path) {
     if (ferror(zonefile_fd)) {
         zone_error("read error");
     }
-    // Otherwise, the whole file has been read - check if it contains SOA RR
+    // Otherwise, the whole file has been read successfully - check if it contains SOA RR
     if (zone_parser.soa_counter == 0) {
         zone_error("zone has no SOA record");
     }
@@ -708,7 +710,7 @@ void zonefile_load(const char *zf_path) {
 }
 
 /**
- * @brief Writes one RR, int wire format, into the DNS response at position specified by offset
+ * @brief Writes one RR, in wire format, into DNS response at position specified by offset
  *
  * @note Data to be written: owner, TYPE, CLASS IN, TTL, RDLENGTH, RDATA
  *       There's always enoguh space for the OPT RR behind the RRs.
@@ -775,7 +777,7 @@ static bool write_rr_to_response(uint8_t *response, size_t *offset, const uint8_
  */
 static uint16_t append_records_by_type(dns_message_ptr dns_message, uint8_t *response, size_t *offset,
     const uint8_t *owner, zone_node_ptr node) {
-    // Auxiliary variable to make core more readable
+    // Auxiliary variable to make code more readable
     uint16_t qtype = dns_message->query_info.qtype;
     uint16_t rrecord_counter = 0;
 
@@ -864,12 +866,13 @@ bool zone_resolve(dns_message_ptr dns_message, uint8_t *response) {
 
     // Auxiliary variable to make code more readable
     uint16_t qtype = dns_message->query_info.qtype;
-    // Set the offset at which responses answer section starts
+    // Set the offset at which answer section starts in the response buffer
     size_t offset = DNS_HEADER_SIZE + dns_message->query_info.qlength;
 
     /**
      * @note Sotres current owner name while iterating through CNAME chain.
-     *       At first the name is QNAME, ater the target of the last CNAME rr
+     *       At first the name is QNAME, ater the chain is followed up to ZONE_MAX_CNAME_HOPS
+     *       the owner is the target of the last CNAME RR
      */
     const uint8_t *current_owner_name = qname_lower;
     zone_node_ptr visited_nodes[ZONE_MAX_CNAME_HOPS];

@@ -40,7 +40,7 @@ static const char *rcode_names[16] = {
  * 
  * @param rcode
  * 
- * @return const char* - string representation of DNS rcode, NULL otherwise
+ * @return string representation of DNS rcode, NULL otherwise
  */
 static const char *dns_rcode_name(uint8_t rcode){
     // Make sure only the lower 4 bits are taken in consideratiom
@@ -56,12 +56,12 @@ static const char *dns_rcode_name(uint8_t rcode){
  * @param buffer 
  * @param buffer_size 
  */
-static void format_timestamp(char * buffer, size_t buffer_size){
+static void format_timestamp(char *buffer, size_t buffer_size){
     // Capture the time passed since seed
     time_t now = time(NULL);
 
     // Convert time into UTC format
-    struct tm * utc_time = gmtime(&now);
+    struct tm *utc_time = gmtime(&now);
 
     if (utc_time == NULL || strftime(buffer, buffer_size, "%Y-%m-%dT%H:%M:%SZ", utc_time) == 0){
         snprintf(buffer, buffer_size, "-");
@@ -143,7 +143,7 @@ static void format_qname(const uint8_t *dns_message, char *buffer, size_t buffer
             uint8_t character = dns_message[offset];
             offset++;
 
-            // Check if thres enough space for character in "buffer 
+            // Check if thre's enough space for another character in buffer 
             if (written_chars + LOG_MAX_CHAR_LEN > buffer_size){
                 buffer[written_chars] = '\0';
                 return;
@@ -171,7 +171,7 @@ static void format_qname(const uint8_t *dns_message, char *buffer, size_t buffer
 }
 
 /**
- * @brief Prints log message to stdout for each received / dropped DNS message
+ * @brief Prints log message to stdout for each processed / dropped DNS message
  * 
  * @note Output message format: <timestamp> <client> <qname> <qtype> <verdict> <rcode>
  *       for instance: 2026-09-15T09:57:29+02:00 127.0.0.1:50417 router.home.lan. A local NOERROR

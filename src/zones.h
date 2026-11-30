@@ -16,7 +16,7 @@
 #include <stdint.h>
 #include <stdlib.h>
 
-#define ZONE_MAX_RDATA_SIZE                                                                        \
+#define ZONE_MAX_RDATA_SIZE \
     (2 * DNS_MAX_NAME_LENGTH + 5 * 4) // SOA: mname, rname, serial, refresh, retry, expire, minimum
 #define ZONE_MAX_TOKENS 11            // Maximum ammout of tokens per one line
 #define ZONE_MAX_CNAME_HOPS 8         // Max CNAME RRs returned within one answer
@@ -28,7 +28,7 @@
 // Data type representing one resource record in zonefile
 typedef struct zone_rrecord zone_rrecord_t, *zone_rrecord_ptr;
 struct zone_rrecord {
-    uint16_t type; // A, AAAA, CNAME, ...
+    uint16_t type;                      // A, AAAA, CNAME, ...
     uint32_t ttl;
     uint16_t rdata_size;                // RR data size in bytes
     uint8_t rdata[ZONE_MAX_RDATA_SIZE]; // Data in wire format
@@ -54,7 +54,7 @@ typedef struct {
     uint32_t default_ttl; // Value of $TTL for records with no TTL specified
     bool has_default_ttl; // True when $TTL was set
 
-    bool has_processed_records; // true after the first record ($ORIGIN isn’t allowed anymore)
+    bool has_processed_records; // true after the first record ($ORIGIN isn't allowed anymore)
     int soa_counter;            // There can be only one SOA record per zone file
 
     // Name of the whole zone, appended to the relative names
@@ -62,7 +62,7 @@ typedef struct {
     size_t origin_len;
     bool has_origin;
 
-    // RRs beggining with whitespaces copy the previous RR owener (the queried name)
+    // RRs beggining with whitespaces copy the previous RR owener
     uint8_t prev_owner[DNS_MAX_NAME_LENGTH];
     bool has_prev_owner;
 } *zone_parser_ptr, zone_parser_t;
@@ -70,8 +70,8 @@ typedef struct {
 // ********************** MACROS TO MAKE CODE MORE READABLE ********************** //
 
 // True when rr type is supported within assignemnt's zone file definition
-#define is_valid_type(type)                                                                        \
-    ((type) == DNS_TYPE_A || (type) == DNS_TYPE_NS || (type) == DNS_TYPE_CNAME ||                  \
+#define is_valid_type(type) \
+    ((type) == DNS_TYPE_A || (type) == DNS_TYPE_NS || (type) == DNS_TYPE_CNAME || \
      (type) == DNS_TYPE_SOA || (type) == DNS_TYPE_MX || (type) == DNS_TYPE_AAAA)
 
 // ***************************** FUNCTION PROTOTYPES ***************************** //
