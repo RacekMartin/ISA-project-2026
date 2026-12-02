@@ -811,8 +811,7 @@ static uint16_t append_records_by_type(dns_message_ptr dns_message, uint8_t *res
  * @param offset
  * @param name
  */
-static void append_soa_owner(dns_message_ptr dns_message, uint8_t *response, size_t *offset,
-    const uint8_t *name) {
+static void append_soa_owner(dns_message_ptr dns_message, uint8_t *response, size_t *offset, const uint8_t *name) {
     // Find the name and node of the apex
     const uint8_t *apex_name = find_zone_apex(name);
     if (apex_name == NULL){

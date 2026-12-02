@@ -186,7 +186,6 @@ void query_log_write(const struct sockaddr_storage *client_sock_add, dns_message
     char qtype[LOG_FIELD_SIZE] = "-";
     const char *verdict;
     char rcode[LOG_FIELD_SIZE] = "-";
-
     format_timestamp(timestamp, sizeof(timestamp));
     sockaddr_to_str(client_sock_add, client, sizeof(client));
 

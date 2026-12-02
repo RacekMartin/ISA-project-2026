@@ -68,5 +68,7 @@ valgrind: isa-dnsproxy
 	$(shell which valgrind) --leak-check=full --show-leak-kinds=all ./isa-dnsproxy -u https://cloudflare-dns.com/dns-query -p 5300 -b list.txt	
 
 run: isa-dnsproxy
-	./isa-dnsproxy -u https://cloudflare-dns.com/dns-query -p 5300 -b list.txt	
+	./isa-dnsproxy -u https://cloudflare-dns.com/dns-query -p 5300 -b list.txt
+
+# dig @127.0.0.1 -p 5300 ads.example.com
 # ./isa-dnsproxy -h
